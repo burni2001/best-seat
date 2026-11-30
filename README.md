@@ -109,3 +109,10 @@ adb install -r --user 0 build/launcher.apk
 Created by Börni (burni2001). Built with [Claude Code](https://claude.com/claude-code).
 Features modelled on AT4K Launcher, design inspired by tvOS.
 Bundled fonts Inter, Manrope, Plus Jakarta Sans, Outfit and Urbanist are licensed under the SIL Open Font License 1.1 (see `docs/fonts`).
+
+## Related Projects
+[Best Seat Helper](https://github.com/burni2001/bestseat-helper) Small helpers for Google TV: remote key mapping, accessibility guard, system apps, autostart and backup.
+
+[Ambience](https://github.com/burni2001/ambience) Sync Ambilight to your Hue lights – Android TV app for Philips Ambilight TVs
+
+[SmartTube for Best Seat](https://github.com/burni2001/SmartTube-for-Best-Seat) Browse media content with your own rules on Android TV
