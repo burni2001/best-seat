@@ -30,6 +30,10 @@ final class Glass {
     static {
         RIM.setStyle(Paint.Style.STROKE);
         GLOW.setStyle(Paint.Style.STROKE);
+        // Dither: very flat low-alpha gradients band on 8 bit otherwise.
+        SHEEN.setDither(true);
+        RIM.setDither(true);
+        GLOW.setDither(true);
     }
 
     private Glass() {}
@@ -133,11 +137,15 @@ final class Glass {
         // Weicher Saum nach innen, nur wo das Licht einfällt: mehrere Striche, außen schmal und hell,
         // innen breit und schwach. Die Hälfte jedes Strichs liegt außerhalb und wird abgeschnitten.
         float cx = r.centerX(), cy = r.centerY();
-        float[] widths = body ? new float[] {14f, 8f, 4f} : new float[] {6f, 3f};
-        int[] alphas = body ? new int[] {light ? 30 : 22, light ? 40 : 30, light ? 55 : 42} : new int[] {26, 40};
-        for (int i = 0; i < widths.length; i++) {
-            GLOW.setStrokeWidth(widths[i] * density);
-            GLOW.setShader(lightSweep(cx, cy, Math.round(alphas[i] * s), tint));
+        // Many thin strokes with small alpha steps instead of three wide ones: each stroke has a hard inner
+        // edge, so few strokes show as visible rings. Total alpha at the edge matches the former three strokes.
+        int n = body ? 8 : 4;
+        float maxW = body ? 14f : 6f;
+        float total = body ? (light ? 0.417f : 0.327f) : 0.243f;
+        float each = 1f - (float) Math.pow(1f - total, 1f / n);
+        for (int i = 0; i < n; i++) {
+            GLOW.setStrokeWidth(maxW * (n - i) / n * density);
+            GLOW.setShader(lightSweep(cx, cy, Math.round(each * 255f * s), tint));
             c.drawPath(shape, GLOW);
         }
         // Lichtkante: dünn und hell oben, schwächer unten, an den Seiten fast weg.

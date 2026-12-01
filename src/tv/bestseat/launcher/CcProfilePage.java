@@ -222,9 +222,9 @@ final class CcProfilePage {
                 continue;
             }
             final String emoji = quick.get(i);
-            Avatars.style(cc, a, emoji, me.color, false, me.name, 40);
+            Avatars.style(cc, a, emoji, me.color, false, me.name, 36);
             a.setOnFocusChangeListener((v, has) -> {
-                Avatars.style(cc, a, emoji, Profiles.current(cc).color, has, me.name, 40);
+                Avatars.style(cc, a, emoji, Profiles.current(cc).color, has, me.name, 36);
                 v.animate().scaleX(has ? 1.15f : 1f).scaleY(has ? 1.15f : 1f).setDuration(Ui.ms(140)).start();
             });
             a.setOnClickListener(v -> {
@@ -245,7 +245,7 @@ final class CcProfilePage {
             final int color = i;
             boolean chosen = color == me.color || (me.color < 0 && color == 0 && !current.isEmpty());
             Runnable st = () -> {
-                Avatars.style(cc, a, current, color, a.isFocused(), me.name, 40);
+                Avatars.style(cc, a, current, color, a.isFocused(), me.name, 36);
                 if (chosen && !a.isFocused() && a.getBackground() instanceof GradientDrawable) {
                     ((GradientDrawable) a.getBackground()).setStroke(Ui.dp(cc, 2), Color.argb(150, 255, 255, 255));
                 }
@@ -288,8 +288,8 @@ final class CcProfilePage {
         a.setIncludeFontPadding(false);
         a.setFocusable(true);
         a.setClickable(true);
-        LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(Ui.dp(cc, 40), Ui.dp(cc, 40));
-        if (gap) alp.leftMargin = Ui.dp(cc, 12);
+        LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(Ui.dp(cc, 36), Ui.dp(cc, 36));
+        if (gap) alp.leftMargin = Ui.dp(cc, 8);
         row.addView(a, alp);
         return a;
     }

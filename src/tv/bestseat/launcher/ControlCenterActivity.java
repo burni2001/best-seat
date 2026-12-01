@@ -42,6 +42,7 @@ public final class ControlCenterActivity extends Activity {
     private boolean sourcesOnly;
     private static final String TAG = "Launcher.Control";
     private static final long IDLE_CLOSE_MS = 30_000;
+    private static final long PROFILE_IDLE_CLOSE_MS = 60_000;
     // Maße exakt nach dem tvOS-Kontrollzentrum (Design/control center.png, 3024 px Bildbreite = 960 dp):
     // Kachel 150 px, Abstand 26 px, Rand 37 px, Kasten 754 px (quadratisch), Radien Kachel 37 px, Kasten 72 px.
     private static final float PANEL_DP = 238.75f;
@@ -400,12 +401,16 @@ public final class ControlCenterActivity extends Activity {
 
     void poke() {
         handler.removeCallbacks(idleClose);
-        handler.postDelayed(idleClose, IDLE_CLOSE_MS);
+        // Profile pages get a longer limit: people browse pictures and colours without pressing keys.
+        boolean profilePage = String.valueOf(body.getTag()).startsWith("profile");
+        handler.postDelayed(idleClose, profilePage ? PROFILE_IDLE_CLOSE_MS : IDLE_CLOSE_MS);
     }
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         poke();
+        // Again after the key is handled: the page (and with it the idle rule) may have changed.
+        handler.post(this::poke);
         int code = event.getKeyCode();
         if (movingId != null && handleMoveKey(event)) return true;
         if (code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_MENU) {

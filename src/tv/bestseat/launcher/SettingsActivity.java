@@ -100,6 +100,7 @@ public final class SettingsActivity extends Activity {
     private static final String PAGE_SWITCHER = "switcher";
     private static final String PAGE_SWITCHER_HIDDEN = "switcher_hidden";
     private static final String PAGE_BACKUP = "backup";
+    private static final String PAGE_VPN = "vpn";
     private static final String PAGE_VPN_APPS = "vpn_apps";
     private static final String PAGE_PERMISSIONS = "permissions";
     private static final String PAGE_UPDATES = "updates";
@@ -144,6 +145,9 @@ public final class SettingsActivity extends Activity {
         } else if (PAGE_CONTROL.equals(page)) {
             title.setText("Control Center");
             controlRows();
+        } else if (PAGE_VPN.equals(page)) {
+            title.setText("VPN");
+            vpnRows();
         } else if (PAGE_VPN_APPS.equals(page)) {
             title.setText("Ask for VPN");
             vpnAppsRows();
@@ -178,7 +182,7 @@ public final class SettingsActivity extends Activity {
         else if (PAGE_BACKUP.equals(page)) icon = ControlItems.RESTART;
         else if (PAGE_PERMISSIONS.equals(page)) icon = ControlItems.VPN;
         else if (PAGE_UPDATES.equals(page) || PAGE_CHANGELOG.equals(page)) icon = "update";
-        else if (PAGE_VPN_APPS.equals(page)) icon = ControlItems.VPN;
+        else if (PAGE_VPN.equals(page) || PAGE_VPN_APPS.equals(page)) icon = ControlItems.VPN;
         else if (PAGE_CHOICE.equals(page)) icon = choiceIcon;
         else icon = ControlItems.HOME;
         pageIcon.setImageDrawable(new ControlIcons.Icon(icon, Ui.light ? android.graphics.Color.argb(255, 70, 70, 74)
@@ -372,6 +376,7 @@ public final class SettingsActivity extends Activity {
         group(PAGE_SAVER, "Screensaver", "Choose what the screensaver shows and when it starts.");
         group(PAGE_CONTROL, "Control Center", "Choose and sort the tiles in the Control Center.");
         group(PAGE_SWITCHER, "App Switcher", "Change the bar of recently used apps.");
+        group(PAGE_VPN, "VPN", "Show the VPN status and choose apps that ask for the VPN.");
         section("Look");
         group(PAGE_APPEARANCE, "Appearance", "Choose a dark or light look, or let it switch by itself.");
         choiceRow("Font", Fonts.NAMES, () -> Prefs.font(this),
@@ -659,20 +664,6 @@ public final class SettingsActivity extends Activity {
             of.onFocusChange(v, has);
             offsetSlider.setFocusedLook(has);
         });
-        Switch vpn = Ui.toggle(this);
-        vpn.setChecked(Prefs.showVpn(this));
-        row("VPN indicator", vpn, "Show a VPN label at the top while the VPN is on.").setOnClickListener(v -> {
-            Prefs.setShowVpn(this, !Prefs.showVpn(this));
-            vpn.setChecked(Prefs.showVpn(this));
-        });
-        LinearLayout vpnAppsRow = row("Ask for VPN", Ui.dimText(this, "\u203A"),
-                "Choose apps that offer to connect the VPN first when it is off.");
-        vpnAppsRow.setTag("page:" + PAGE_VPN_APPS);
-        vpnAppsRow.setOnClickListener(v -> {
-            page = PAGE_VPN_APPS;
-            build();
-        });
-
         section("Apps");
         row("All Apps", Ui.dimText(this, "\u203A"), "See every app in one list, hidden ones too.")
                 .setOnClickListener(v -> startActivity(new Intent(this, tv.bestseat.launcher.allapps.AllAppsActivity.class)));
@@ -724,6 +715,23 @@ public final class SettingsActivity extends Activity {
                 .setOnClickListener(v -> tv.bestseat.launcher.switcher.AdbAccess.request(this));
         row("Open App Switcher", null, "Show the recent apps bar now.").setOnClickListener(v ->
                 startActivity(new Intent(this, tv.bestseat.launcher.switcher.SwitcherActivity.class)));
+    }
+
+    /** Settings > VPN: top-bar indicator and the apps that ask for the VPN. */
+    private void vpnRows() {
+        Switch vpn = Ui.toggle(this);
+        vpn.setChecked(Prefs.showVpn(this));
+        row("VPN indicator", vpn, "Show a VPN label at the top while the VPN is on.").setOnClickListener(v -> {
+            Prefs.setShowVpn(this, !Prefs.showVpn(this));
+            vpn.setChecked(Prefs.showVpn(this));
+        });
+        LinearLayout vpnAppsRow = row("Ask for VPN", Ui.dimText(this, "\u203A"),
+                "Choose apps that offer to connect the VPN first when it is off.");
+        vpnAppsRow.setTag("page:" + PAGE_VPN_APPS);
+        vpnAppsRow.setOnClickListener(v -> {
+            page = PAGE_VPN_APPS;
+            build();
+        });
     }
 
     /** Apps, die vor dem Start bei getrenntem VPN fragen (W127). Schalter an = fragen. */
@@ -896,6 +904,14 @@ public final class SettingsActivity extends Activity {
                 return true;
             }
         }
+        if (code == android.view.KeyEvent.KEYCODE_DPAD_RIGHT && movingId == null && focusedRow instanceof LinearLayout
+                && focusedRow.getParent() == list && opensSubpage((LinearLayout) focusedRow)) {
+            // Right arrow opens a sub page like OK does.
+            if (event.getAction() == android.view.KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+                focusedRow.performClick();
+            }
+            return true;
+        }
         if (movingId != null && event.getAction() == android.view.KeyEvent.ACTION_DOWN) {
             if (code == android.view.KeyEvent.KEYCODE_DPAD_UP) return moveControl(-1);
             if (code == android.view.KeyEvent.KEYCODE_DPAD_DOWN) return moveControl(1);
@@ -938,7 +954,7 @@ public final class SettingsActivity extends Activity {
                     String was = page;
                     page = PAGE_SWITCHER_HIDDEN.equals(was) ? PAGE_SWITCHER
                             : PAGE_CHANGELOG.equals(was) ? PAGE_UPDATES
-                            : PAGE_VPN_APPS.equals(was) ? PAGE_HOME : null;
+                            : PAGE_VPN_APPS.equals(was) ? PAGE_VPN : null;
                     build();
                     focusTag("page:" + was);
                 }
@@ -946,6 +962,15 @@ public final class SettingsActivity extends Activity {
             return true;
         }
         return super.dispatchKeyEvent(event);
+    }
+
+    /** True for rows that end in the chevron (sub page or choice list). */
+    private static boolean opensSubpage(LinearLayout row) {
+        for (int i = 0; i < row.getChildCount(); i++) {
+            android.view.View c = row.getChildAt(i);
+            if (c instanceof TextView && ((TextView) c).getText().toString().trim().endsWith("\u203A")) return true;
+        }
+        return false;
     }
 
     private void focusTag(String tag) {
