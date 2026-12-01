@@ -96,7 +96,10 @@ public final class ControlCenterActivity extends Activity {
         dim = new View(this);
         android.graphics.Bitmap blurred = homeBlur;
         homeBlur = null;
-        glassBackdrop = LiquidGlass.on ? blurred : null;
+        glassBackdrop = Glass.on ? blurred : null;
+        textOverride = textColorFor(blurred);
+        Ui.ccText = textOverride;
+        applyTextOverride();
         // Wie tvOS: Der Bildschirm um das Kontrollzentrum bleibt unverändert, kein Abdunkeln mehr (B48).
         // Die Ebene bleibt als Klickfläche zum Schließen.
         dim.setBackgroundColor(Color.TRANSPARENT);
@@ -105,7 +108,7 @@ public final class ControlCenterActivity extends Activity {
         root.setOnClickListener(v -> close());
         // Glass: Kasten ohne Fläche; der Rahmen darf ihn nicht auf seine Grenzen beschneiden, sonst endet
         // der Schatten der untersten Zeile in einer geraden Linie.
-        if (LiquidGlass.on) root.setClipChildren(false);
+        if (Glass.on) root.setClipChildren(false);
 
         panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
@@ -114,14 +117,14 @@ public final class ControlCenterActivity extends Activity {
         // Abstand liegt in der Liste (body), nicht im Kasten: So reicht die Liste bis an den Rand und die
         // Schatten der Kacheln werden nicht 6 dp hinter den Kacheln abgeschnitten.
         panel.setPadding(0, 0, 0, 0);
-        if (LiquidGlass.on) {
+        if (Glass.on) {
             // Glass wie tvOS: kein Kasten, jede Kachel ist selbst aus Glas (Wunsch des Nutzers).
             panel.setBackground(null);
         } else if (blurred != null && Prefs.blurEnabled(this)) {
             // Milchglas: nur was hinter dem Kasten liegt, weichgezeichnet (W102).
             panel.setBackground(new GlassDrawable(blurred, panel, Ui.dp(this, PANEL_RADIUS_DP),
-                    Ui.light ? Color.argb(LiquidGlass.on ? 60 : 150, 238, 240, 244)
-                            : Color.argb(LiquidGlass.on ? 40 : 120, 28, 30, 36),
+                    Ui.light ? Color.argb(Glass.on ? 60 : 150, 238, 240, 244)
+                            : Color.argb(Glass.on ? 40 : 120, 28, 30, 36),
                     Ui.MATERIAL_STROKE, Math.max(1, Ui.dp(this, 0.5f))));
         } else {
             // tvOS-Material: dunkle Glasfläche mit feinem hellem Rand.
@@ -129,15 +132,15 @@ public final class ControlCenterActivity extends Activity {
             pbg.setStroke(Math.max(1, Ui.dp(this, 0.5f)), Ui.MATERIAL_STROKE);
             panel.setBackground(pbg);
         }
-        panel.setElevation(LiquidGlass.on ? 0 : Ui.dp(this, 30));
+        panel.setElevation(Glass.on ? 0 : Ui.dp(this, 30));
         // Children stay inside their own bounds, so the scrolling list never covers clock and date (B10)
         panel.setClipChildren(true);
         // Kasten schneidet entlang seiner runden Kontur ab, nicht rechteckig: Sonst ragte der Schatten der
         // fokussierten Eckkachel eckig über die Rundung hinaus.
         // Glass: kein Kasten, also auch keine Kontur – sonst schnitte die leere Kontur (Rechteck) die
         // Schatten der Zeilen ab.
-        panel.setClipToOutline(!LiquidGlass.on);
-        if (LiquidGlass.on) panel.setClipChildren(false);
+        panel.setClipToOutline(!Glass.on);
+        if (Glass.on) panel.setClipChildren(false);
         panel.setClipToPadding(false);
 
         // Uhrzeit und Profilbild stehen jetzt in der Pille oben rechts (StatusPill), nicht mehr im Kasten.
@@ -183,7 +186,7 @@ public final class ControlCenterActivity extends Activity {
                 ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.END | Gravity.TOP);
         lp.topMargin = Ui.dp(this, StatusPill.TOP_DP + StatusPill.HEIGHT_DP + 8.5f);
         // Glass has no visible box: move it right by the list's inset (12 dp) so the tiles end flush with the pill.
-        lp.rightMargin = Ui.dp(this, StatusPill.RIGHT_DP - (LiquidGlass.on ? 12 : 0));
+        lp.rightMargin = Ui.dp(this, StatusPill.RIGHT_DP - (Glass.on ? 12 : 0));
         lp.bottomMargin = Ui.dp(this, 20);
         root.addView(panel, lp);
         root.addView(pill, pill.frameParams());
@@ -341,8 +344,27 @@ public final class ControlCenterActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        applyTextOverride();
         resumedNow = true;
         poke();
+    }
+
+    /** Text and icon colour chosen from the background: 0 = theme colours, 1 = white, 2 = dark. */
+    private int textOverride;
+
+    private int textColorFor(android.graphics.Bitmap shot) {
+        return TextTone.choose(shot);
+    }
+
+    /** The colours are shared statics: onPause restores them for the next screen (Ui.setLight). */
+    private void applyTextOverride() {
+        if (textOverride == 1 && Ui.light) {
+            Ui.TEXT = Color.WHITE;
+            Ui.TEXT_DIM = Color.argb(200, 255, 255, 255);
+        } else if (textOverride == 2 && !Ui.light) {
+            Ui.TEXT = Color.rgb(22, 24, 28);
+            Ui.TEXT_DIM = Color.rgb(96, 100, 110);
+        }
     }
 
     /** Für Doppel-Home (W103): War das CC beim ersten Druck offen, schließt der zweite statt neu zu öffnen. */
@@ -356,6 +378,8 @@ public final class ControlCenterActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        // Hand the shared text colours back to the next screen (see applyTextOverride).
+        if (textOverride != 0) Ui.setLight(Ui.light);
         resumedNow = false;
         pausedAt = android.os.SystemClock.uptimeMillis();
         handler.removeCallbacks(idleClose);
@@ -498,6 +522,7 @@ public final class ControlCenterActivity extends Activity {
         if (overApp()) pill.animate().alpha(0f).setDuration(d).start();
         dim.animate().alpha(0f).setDuration(d).withEndAction(() -> {
             // Pille der Startseite zurück, bevor die eigene verschwindet: kein Blinken.
+            pill.hideClock();
             setHomePillHidden(false);
             pill.setBare(true);
             root.post(() -> {
@@ -729,18 +754,18 @@ public final class ControlCenterActivity extends Activity {
     /** Glas-Fläche einer Zeile: Milchglas mit Lupe über dem Abbild der Startseite, fokussiert weiß. */
     android.graphics.drawable.Drawable glassBg(boolean focused, float r, View host) {
         if (!focused && glassBackdrop != null) {
-            LiquidGlass.Rounded d = new LiquidGlass.Rounded(LiquidGlass.density(), 1f).backdrop(glassBackdrop, host);
+            Glass.Rounded d = new Glass.Rounded(Glass.density(), 1f).backdrop(glassBackdrop, host);
             d.setColor(Ui.glassTint());
             d.setCornerRadius(r);
             return d;
         }
-        if (!focused && LiquidGlass.on) return solidGlass(r);
+        if (!focused && Glass.on) return solidGlass(r);
         return Ui.tileBg(focused ? Ui.ROW_FOCUSED : Ui.ROW, r);
     }
 
     /** Glas ohne Hintergrundbild (über einer App): kräftig getönt statt fast durchsichtig. */
     android.graphics.drawable.Drawable solidGlass(float r) {
-        LiquidGlass.Rounded d = new LiquidGlass.Rounded(LiquidGlass.density(), 1f)
+        Glass.Rounded d = new Glass.Rounded(Glass.density(), 1f)
                 .solid(Ui.light ? Color.rgb(238, 240, 244) : Color.rgb(28, 30, 36));
         d.setCornerRadius(r);
         return d;
@@ -752,7 +777,7 @@ public final class ControlCenterActivity extends Activity {
      */
     private TextView caption(String text) {
         TextView t = Ui.caption(this, text);
-        if (LiquidGlass.on) {
+        if (Glass.on) {
             // Weiß mit dunklem Schatten, in hellem wie dunklem Design (Wunsch des Nutzers).
             t.setTextColor(Color.WHITE);
             t.setShadowLayer(Ui.dp(this, 4), 0, Ui.dp(this, 1), Color.argb(150, 0, 0, 0));
@@ -809,7 +834,9 @@ public final class ControlCenterActivity extends Activity {
     /** TCL: opens the picture, sound or quick menu as an overlay from the TvSettings service. */
     private boolean showTclMenu(String type) {
         try {
-            Intent i = new Intent(ControlItems.TCL_SHOW_WINDOW).setPackage(ControlItems.TCL_SETTINGS).putExtra("Type", type);
+            Intent i = new Intent(ControlItems.TCL_SHOW_WINDOW).setPackage(ControlItems.TCL_SETTINGS).putExtra("Type", type)
+                    // Back closes only the menu; TCL otherwise opens the Android settings afterwards.
+                    .putExtra("exitStartGoogleSettings", false);
             if (startForegroundService(i) == null) return false;
             finish();
             Ui.transition(this, 0, 0);
@@ -869,7 +896,7 @@ public final class ControlCenterActivity extends Activity {
     View wideRow(String label, String iconId, Runnable action) {
         LinearLayout row = Ui.row(this);
         row.setMinimumHeight(Ui.dp(this, 42));
-        row.setPadding(Ui.dp(this, LiquidGlass.on ? 16 : 14), 0, Ui.dp(this, 14), 0);
+        row.setPadding(Ui.dp(this, Glass.on ? 16 : 14), 0, Ui.dp(this, 14), 0);
         ControlIcons.Icon icon = null;
         if (iconId != null) {
             icon = new ControlIcons.Icon(iconId, Ui.TEXT).strokeWidth(1.9f);
@@ -882,7 +909,7 @@ public final class ControlCenterActivity extends Activity {
         }
         row.addView(Ui.text(this, label, 14, Ui.TEXT, true), Ui.fill());
         final ControlIcons.Icon rowIcon = icon;
-        if (LiquidGlass.on) {
+        if (Glass.on) {
             // Glass: Zeile als Glas-Pille wie die Kacheln (Milchglas mit Lupe), Fokus weiß.
             float r = Ui.dp(this, 999);
             row.setBackground(glassBg(false, r, row));

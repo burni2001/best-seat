@@ -69,7 +69,7 @@ public final class HomeActivity extends Activity
     private LinearLayout topContent;
     private final Runnable hideTopBar = this::fadeTopBar;
     /** VPN-Anzeige oben blendet nach so vielen ms ohne Taste aus (OLED: nichts steht lange still). */
-    private static final long TOP_BAR_IDLE_MS = 15_000;
+    private static final long TOP_BAR_IDLE_MS = 5_000;
     private TextView vpnPill;
     private StatusPill statusPill;
 
@@ -113,8 +113,8 @@ public final class HomeActivity extends Activity
         UsbNotice.install(this);
         builtLight = Ui.apply(this);
         builtFont = Prefs.font(this);
-        builtGlass = LiquidGlass.on;
-        builtOpacity = LiquidGlass.opacity;
+        builtGlass = Glass.on;
+        builtOpacity = Glass.opacity;
         pendingHidden = ACTION_HIDDEN.equals(getIntent().getAction());
         pendingSetup = ACTION_SETUP.equals(getIntent().getAction());
         store = LayoutStore.get(this);
@@ -153,6 +153,61 @@ public final class HomeActivity extends Activity
     /** Laufende Startseite für die Übergabe der Pille an das Kontrollzentrum (gleicher Prozess). */
     private static java.lang.ref.WeakReference<HomeActivity> current;
 
+    /** Automatic look: rebuild right at sunrise or sunset while Home stays in front. */
+    private final Runnable themeCheck = () -> {
+        if (isDestroyed()) return;
+        if (Prefs.isLight(this) != builtLight) {
+            recreate();
+        } else {
+            scheduleThemeCheck();
+        }
+    };
+
+    private void scheduleThemeCheck() {
+        handler.removeCallbacks(themeCheck);
+        long next = Prefs.nextThemeChange(this);
+        if (next > 0) handler.postDelayed(themeCheck, Math.max(1000, next - System.currentTimeMillis() + 2000));
+    }
+
+    /**
+     * Clock colour on Home follows the same choice the Control Center would make (TextTone), updated a moment
+     * after the focus moved between favourites, when the background has settled.
+     */
+    private final Runnable toneCheck = this::measureTone;
+
+    private void scheduleTone() {
+        handler.removeCallbacks(toneCheck);
+        handler.postDelayed(toneCheck, 320);
+    }
+
+    private void measureTone() {
+        if (!resumed || isDestroyed() || !Prefs.blurEnabled(this) || getWindow() == null
+                || !getWindow().getDecorView().isAttachedToWindow()) return;
+        try {
+            final android.graphics.Bitmap small = android.graphics.Bitmap.createBitmap(480, 270,
+                    android.graphics.Bitmap.Config.ARGB_8888);
+            android.view.PixelCopy.request(getWindow(), small, result -> {
+                if (result != android.view.PixelCopy.SUCCESS || blankShot(small) || isDestroyed()) return;
+                // Blur and tone analysis took 70-90 ms: off the UI thread, or the scroll back to the favourites stutters.
+                worker.execute(() -> {
+                    int tone = TextTone.choose(Snapshot.blur(small));
+                    handler.post(() -> {
+                        if (isDestroyed() || tone == Ui.ccText) return;
+                        Ui.ccText = tone;
+                        if (statusPill != null) statusPill.refreshClock();
+                    });
+                });
+            }, handler);
+        } catch (RuntimeException ignored) {
+        }
+    }
+
+    /** After a system theme switch: reload the tiles so two-variant banners show the new variant. */
+    static void reloadTiles() {
+        final HomeActivity h = current == null ? null : current.get();
+        if (h != null) h.handler.post(h::reload);
+    }
+
     /** Vom Kontrollzentrum: eigene Pille liegt darüber (true) bzw. ist wieder weg (false). */
     static void setPillHidden(boolean hidden) {
         HomeActivity h = current == null ? null : current.get();
@@ -189,15 +244,16 @@ public final class HomeActivity extends Activity
         }
         // Erscheinungsbild geändert (Einstellung oder Automatik zur vollen Stunde): Seite neu aufbauen.
         if (Prefs.isLight(this) != builtLight || Prefs.font(this) != builtFont
-                || Prefs.liquidGlass(this) != builtGlass || Prefs.glassOpacity(this) != builtOpacity) {
+                || Prefs.glass(this) != builtGlass || Prefs.glassOpacity(this) != builtOpacity) {
             recreate();
             return;
         }
+        scheduleThemeCheck();
         resumed = true;
         UpdateChecker.checkIfDue(this, () -> {
             if (statusPill != null) statusPill.refreshUpdate();
         });
-        noteInput();
+        noteInput(true);
         if (builtColumns != 0 && (builtColumns != Prefs.columns(this) || builtNonTv != Prefs.nonTvApps(this)
                 || builtFavorites != Prefs.favorites(this)
                 || !builtTiles.equals(Prefs.settingsTile(this) + "/" + Prefs.hiddenTile(this))
@@ -212,6 +268,7 @@ public final class HomeActivity extends Activity
     protected void onPause() {
         super.onPause();
         resumed = false;
+        handler.removeCallbacks(themeCheck);
         // TV Settings is a translucent panel: Home is only paused beneath it, never stopped.
         IdleWatch.start(this);
         // Die Pille bleibt stehen: Das Kontrollzentrum blendet sie erst aus, wenn seine eigene Pille
@@ -404,7 +461,7 @@ public final class HomeActivity extends Activity
         FrameLayout root = new FrameLayout(this);
         rootView = root;
         root.setBackgroundColor(Ui.BACKGROUND);
-        if (LiquidGlass.on) {
+        if (Glass.on) {
             // Lupe der Ordnerkacheln folgt dem Scrollen und der Fokus-Vergrößerung.
             root.getViewTreeObserver().addOnScrollChangedListener(FolderDrawable::refreshGlass);
             root.getViewTreeObserver().addOnGlobalFocusChangeListener((was, now) -> {
@@ -445,7 +502,7 @@ public final class HomeActivity extends Activity
                 ViewGroup.LayoutParams.WRAP_CONTENT));
 
         // Kopfzeile oben rechts wie tvOS: VPN und die Pille mit Uhrzeit und Profilbild (StatusPill).
-        // Gleiche Lage wie im Kontrollzentrum; blendet beim Scrollen und nach 15 s ohne Taste aus.
+        // Gleiche Lage wie im Kontrollzentrum; blendet beim Scrollen und nach 5 s ohne Taste aus.
         topBar = new LinearLayout(this);
         topBar.setOrientation(LinearLayout.HORIZONTAL);
         topBar.setGravity(Gravity.TOP | Gravity.END);
@@ -542,6 +599,8 @@ public final class HomeActivity extends Activity
     private static String signature(Context c, List<Tile> tiles) {
         StringBuilder b = new StringBuilder();
         for (Tile t : tiles) appendSig(c, b, t);
+        // Banners of two-variant apps change with the system night mode.
+        b.append(SystemTheme.night(c));
         return b.toString();
     }
 
@@ -703,6 +762,7 @@ public final class HomeActivity extends Activity
                         topShelf.show(tile);
                     }
                     scrollToRow(rowIndex);
+                    scheduleTone();
                 }
             });
             tv.setOnClickListener(v -> {
@@ -795,9 +855,17 @@ public final class HomeActivity extends Activity
      * Ruhezeit neu starten. Ist der Schoner an, bleibt der Bildschirm auf der Startseite an
      * (sonst greift nach ~5 min der Philips-Schoner), bis der eigene Schoner startet.
      */
+    /** Top bar (clock, VPN) faded after idle: stays away until Home is entered again (Control Center closed). */
+    private boolean topBarFaded;
+
     private void noteInput() {
+        noteInput(false);
+    }
+
+    private void noteInput(boolean revealTopBar) {
         lastInput = SystemClock.elapsedRealtime();
-        if (topContent != null) {
+        if (revealTopBar) topBarFaded = false;
+        if (topContent != null && !topBarFaded) {
             if (topContent.getAlpha() < 1f) topContent.animate().alpha(1f).setDuration(Ui.ms(300)).start();
             handler.removeCallbacks(hideTopBar);
             handler.postDelayed(hideTopBar, TOP_BAR_IDLE_MS);
@@ -813,6 +881,7 @@ public final class HomeActivity extends Activity
     }
 
     private void fadeTopBar() {
+        topBarFaded = true;
         if (topContent != null) topContent.animate().alpha(0f).setDuration(Ui.ms(1200)).start();
     }
 
@@ -1027,6 +1096,9 @@ public final class HomeActivity extends Activity
         if (tile.kind == Tile.APP && tile.pkg != null && tile.available) {
             Dialogs.actionRow(this, p, "App Info", () -> openAppInfo(tile.pkg));
         }
+        if (tile.kind == Tile.APP && tile.pkg != null && tile.available && canDelete(tile.pkg)) {
+            Dialogs.actionRow(this, p, "Delete App", "\u2296", true, () -> deleteApp(tile.pkg));
+        }
         if (!tile.available) {
             Dialogs.actionRow(this, p, "Remove Tile", "\u2296", true, () -> {
                 store.forget(tile.key);
@@ -1035,6 +1107,27 @@ public final class HomeActivity extends Activity
         }
         show(p);
         first.requestFocus();
+    }
+
+    /** Only user-installed apps, never Best Seat itself. */
+    boolean canDelete(String pkg) {
+        if (pkg.equals(getPackageName())) return false;
+        try {
+            return (getPackageManager().getApplicationInfo(pkg, 0).flags
+                    & android.content.pm.ApplicationInfo.FLAG_SYSTEM) == 0;
+        } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+            return false;
+        }
+    }
+
+    /** Uninstall through the system dialog; the tile goes when the package callback reloads the grid. */
+    void deleteApp(String pkg) {
+        try {
+            startActivity(new Intent(Intent.ACTION_DELETE, Uri.fromParts("package", pkg, null))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (RuntimeException e) {
+            Toast.makeText(this, "Can't delete app", Toast.LENGTH_SHORT).show();
+        }
     }
 
     void openAppInfo(String pkg) {

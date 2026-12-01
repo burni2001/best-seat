@@ -11,16 +11,16 @@ import android.graphics.SweepGradient;
 import android.graphics.drawable.GradientDrawable;
 
 /**
- * „Liquid Glass“ als Nachbildung (Option unter Look, L1–L5): kein Shader und keine Live-Verzerrung,
+ * „Glass“ als Nachbildung (Option unter Look, L1–L5): kein Shader und keine Live-Verzerrung,
  * sondern auf jede Fläche gezeichnet: ein Glanz oben, ein Lichtrand mit Verlauf (hell oben links,
  * schwach in der Mitte, etwas heller unten rechts) und ein weicher innerer Lichtsaum, der die Lichtbrechung
  * am Rand andeutet. Kostet nur ein paar Verläufe pro Fläche, also keine Last für die GPU.
  * OLED: Die hellsten Stellen bleiben unter 45 % Deckkraft und nur wenige Pixel breit; ruhende Flächen
  * (Leiste, Pille) bekommen die schwächere Stufe.
  */
-final class LiquidGlass {
+final class Glass {
 
-    /** Gesetzt von Ui.apply aus Prefs.liquidGlass. */
+    /** Gesetzt von Ui.apply aus Prefs.glass. */
     static boolean on;
 
     private static final Paint SHEEN = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -32,7 +32,7 @@ final class LiquidGlass {
         GLOW.setStyle(Paint.Style.STROKE);
     }
 
-    private LiquidGlass() {}
+    private Glass() {}
 
     static float density() {
         return android.content.res.Resources.getSystem().getDisplayMetrics().density;
@@ -57,13 +57,13 @@ final class LiquidGlass {
     }
 
     /**
-     * Ganz leichter, weicher Lichtschein im oberen linken Viertel (fokussierte App-Kachel), wie Licht,
-     * das von oben links auf das Glas fällt. strength 0..1 blendet ihn ein.
+     * Ganz leichter, weicher Lichtschein oben mittig (fokussierte App-Kachel), wie Licht,
+     * das von oben auf das Glas fällt. strength 0..1 blendet ihn ein.
      */
     static void glint(Canvas c, RectF r, float radius, float strength) {
         if (r.width() <= 0 || r.height() <= 0 || strength <= 0f) return;
         int a = Math.round((Ui.light ? 30 : 24) * Math.min(1f, strength));
-        float cx = r.left + r.width() * 0.27f, cy = r.top + r.height() * 0.24f;
+        float cx = r.left + r.width() * 0.5f, cy = r.top + r.height() * 0.12f;
         float rad = Math.max(r.width(), r.height()) * 0.5f;
         SHEEN.setShader(new android.graphics.RadialGradient(cx, cy, rad,
                 new int[] {Color.argb(a, 255, 255, 255), Color.argb(Math.round(a * 0.45f), 255, 255, 255),
@@ -111,8 +111,8 @@ final class LiquidGlass {
     }
 
     /**
-     * Wie die Vorlagen des Nutzers: kein gleich breiter Innenrahmen, sondern Licht, das nur an den
-     * Kanten oben links und (schwächer) unten rechts auf das Glas fällt und an den Seiten fast verschwindet.
+     * Wie die Vorlagen des Nutzers: kein gleich breiter Innenrahmen, sondern Licht, das nur an der
+     * oberen und (schwächer) der unteren Kante auf das Glas fällt und an den Seiten und Ecken fast verschwindet.
      * Dazu ein weicher Saum nach innen an denselben Stellen und ein schwacher Glanz oben.
      */
     private static void draw(Canvas c, Path shape, RectF r, float density, float strength, boolean body) {
@@ -140,7 +140,7 @@ final class LiquidGlass {
             GLOW.setShader(lightSweep(cx, cy, Math.round(alphas[i] * s), tint));
             c.drawPath(shape, GLOW);
         }
-        // Lichtkante: dünn und hell oben links, schwächer unten rechts, an den Seiten fast weg.
+        // Lichtkante: dünn und hell oben, schwächer unten, an den Seiten fast weg.
         float rimW = Math.max(1f, 1.3f * density);
         RIM.setStrokeWidth(rimW * 2f);
         RIM.setShader(lightSweep(cx, cy, Math.round((light ? 230 : 215) * s), Color.WHITE));
@@ -149,20 +149,20 @@ final class LiquidGlass {
     }
 
     /**
-     * Verlauf rund um die Mitte (0° = rechts, im Uhrzeigersinn): hell bei 225° (oben links),
-     * halb so hell bei 45° (unten rechts), dazwischen fast durchsichtig.
+     * Verlauf rund um die Mitte (0° = rechts, im Uhrzeigersinn): hell entlang der oberen Kante,
+     * halb so hell entlang der unteren, an den Seiten und in den Ecken fast durchsichtig.
      */
     private static SweepGradient lightSweep(float cx, float cy, int alpha, int rgb) {
         int r = Color.red(rgb), g = Color.green(rgb), b = Color.blue(rgb);
-        int lo = Color.argb(Math.round(alpha * 0.06f), r, g, b);
+        int lo = Color.argb(Math.round(alpha * 0.05f), r, g, b);
+        int bottom = Color.argb(Math.round(alpha * 0.45f), r, g, b);
+        int top = Color.argb(alpha, r, g, b);
         return new SweepGradient(cx, cy,
-                new int[] {Color.argb(Math.round(alpha * 0.18f), r, g, b), Color.argb(Math.round(alpha * 0.5f), r, g, b),
-                        lo, lo, Color.argb(Math.round(alpha * 0.35f), r, g, b), Color.argb(alpha, r, g, b),
-                        Color.argb(Math.round(alpha * 0.35f), r, g, b), lo, Color.argb(Math.round(alpha * 0.18f), r, g, b)},
-                new float[] {0f, 0.125f, 0.27f, 0.47f, 0.55f, 0.625f, 0.70f, 0.85f, 1f});
+                new int[] {lo, lo, bottom, bottom, lo, lo, top, top, lo, lo},
+                new float[] {0f, 0.07f, 0.16f, 0.34f, 0.43f, 0.57f, 0.66f, 0.84f, 0.93f, 1f});
     }
 
-    /** Abgerundete Fläche (wie Ui.rounded), bei Liquid Glass mit Glanz und Lichtrand. */
+    /** Abgerundete Fläche (wie Ui.rounded), bei Glass mit Glanz und Lichtrand. */
     /** Regler „Glass opacity“ (0..100). Standard 40 = bisheriges Aussehen. */
     static final int OPACITY_DEFAULT = 40;
     static int opacity = OPACITY_DEFAULT;
@@ -186,7 +186,7 @@ final class LiquidGlass {
     static int backdropAlpha() {
         int v = Math.max(0, Math.min(100, opacity));
         if (v >= OPACITY_DEFAULT) return 255;
-        return Math.round(255 * (0.85f + 0.15f * v / OPACITY_DEFAULT));
+        return Math.round(255 * (0.65f + 0.35f * v / OPACITY_DEFAULT));
     }
 
     /**
@@ -224,7 +224,7 @@ final class LiquidGlass {
         /** Jede Tönung einer Glasfläche folgt dem Regler „Glass opacity“. */
         @Override
         public void setColor(int argb) {
-            super.setColor(LiquidGlass.color(argb));
+            super.setColor(Glass.color(argb));
         }
 
         /**
@@ -255,7 +255,7 @@ final class LiquidGlass {
             if (on && backdrop != null && host != null) lens.draw(canvas, box, radius, density, backdrop, host);
             super.draw(canvas);
             if (!on) return;
-            LiquidGlass.draw(canvas, box, radius, density, strength);
+            Glass.draw(canvas, box, radius, density, strength);
         }
     }
 

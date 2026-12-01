@@ -52,6 +52,10 @@ public final class AppRepository {
         Map<String, Tile> tiles = new HashMap<>();
         File cacheDir = new File(context.getCacheDir(), "banners");
         cacheDir.mkdirs();
+        // Cached banners are redrawn once after the system night mode changed (two-variant banners).
+        final boolean night = SystemTheme.night(context);
+        final File nightMarker = new File(cacheDir, ".night");
+        final boolean staleBanners = !String.valueOf(night).equals(readMarker(nightMarker));
         for (ResolveInfo info : byPackage.values()) {
             ActivityInfo activity = info.activityInfo;
             ApplicationInfo app = activity.applicationInfo;
@@ -72,13 +76,14 @@ public final class AppRepository {
                 // Eigenes Kachelbild des Nutzers (W126).
                 tile.banner = own;
             } else if (banner != null) {
-                tile.banner = cacheBanner(pm, cacheDir, tile.pkg, banner);
+                tile.banner = cacheBanner(pm, cacheDir, tile.pkg, banner, staleBanners);
             } else {
                 tile.color = backgroundFor(tile.icon);
             }
             tiles.put(tile.key, tile);
         }
 
+        if (staleBanners) writeMarker(nightMarker, String.valueOf(night));
         loadInputs(context, tiles);
 
         boolean changed = false;
@@ -183,7 +188,7 @@ public final class AppRepository {
      * Banner als PNG zwischenspeichern, damit Stick-Apps ihre Kachel auch dann zeigen,
      * wenn der Stick noch fehlt. Neu geschrieben, wenn die App aktualisiert wurde.
      */
-    private static Drawable cacheBanner(PackageManager pm, File dir, String pkg, Drawable banner) {
+    private static Drawable cacheBanner(PackageManager pm, File dir, String pkg, Drawable banner, boolean force) {
         try {
             long updated = 0;
             try {
@@ -192,7 +197,7 @@ public final class AppRepository {
             } catch (PackageManager.NameNotFoundException ignored) {
             }
             File file = new File(dir, pkg + ".png");
-            if (!file.exists() || file.lastModified() < updated) {
+            if (force || !file.exists() || file.lastModified() < updated) {
                 int w = Math.max(1, Math.min(640, banner.getIntrinsicWidth() > 0 ? banner.getIntrinsicWidth() : 320));
                 int h = Math.max(1, Math.min(360, banner.getIntrinsicHeight() > 0 ? banner.getIntrinsicHeight() : 180));
                 Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
@@ -209,6 +214,21 @@ public final class AppRepository {
             Log.w(TAG, "banner cache failed for " + pkg, e);
         }
         return banner;
+    }
+
+    private static String readMarker(File f) {
+        try {
+            return new String(java.nio.file.Files.readAllBytes(f.toPath()));
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    private static void writeMarker(File f, String value) {
+        try {
+            java.nio.file.Files.write(f.toPath(), value.getBytes());
+        } catch (Exception ignored) {
+        }
     }
 
     /** Dunkle Fläche aus der mittleren Farbe des Symbols. */

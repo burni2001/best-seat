@@ -81,6 +81,10 @@ public final class SettingsActivity extends Activity {
         setContentView(root);
         String firstPage = getIntent().getStringExtra(EXTRA_PAGE);
         if (PAGE_UPDATES.equals(firstPage)) page = PAGE_UPDATES;
+        if (pageAfterRecreate != null) {
+            page = pageAfterRecreate;
+            pageAfterRecreate = null;
+        }
         build();
         if (focusAfterRecreate != null) {
             focusTag(focusAfterRecreate);
@@ -104,6 +108,9 @@ public final class SettingsActivity extends Activity {
     static final String EXTRA_PAGE = "page";
     /** Auswahl einer Option als eigene Unterseite mit Haken (wie tvOS „Erscheinungsbild“). */
     private static final String PAGE_CHOICE = "choice";
+    private static final String PAGE_APPEARANCE = "appearance";
+    /** Page to reopen after recreate() (theme change on a sub page). */
+    private static String pageAfterRecreate;
     private String choiceTitle;
     private String[] choiceNames;
     private java.util.function.IntSupplier choiceGet;
@@ -152,6 +159,9 @@ public final class SettingsActivity extends Activity {
         } else if (PAGE_BACKUP.equals(page)) {
             title.setText("Backup");
             backupRows();
+        } else if (PAGE_APPEARANCE.equals(page)) {
+            title.setText("Appearance");
+            appearanceRows();
         } else if (PAGE_CHOICE.equals(page)) {
             title.setText(choiceTitle);
             choiceRows();
@@ -240,11 +250,120 @@ public final class SettingsActivity extends Activity {
         if (Prefs.isLight(this) != Ui.light || Prefs.font(this) != builtFont) {
             // Design oder Schrift gewechselt: Seite neu erstellen, Fokus wieder auf die Zeile.
             focusAfterRecreate = choiceTag;
+            pageAfterRecreate = page;
             recreate();
             return;
         }
         build();
         focusTag(choiceTag);
+    }
+
+    /** Appearance page: look, the Automatic block with its settings, and the system theme. */
+    private void appearanceRows() {
+        section("Look");
+        lookRow("Dark", 0, "look_dark", "Use the dark look.");
+        lookRow("Light", 1, "look_light", "Use the light look.");
+        section("Automatic");
+        lookRow("Automatic", 2, "look_auto", "Switch between light and dark by itself.");
+        if (Prefs.appearance(this) == 2) {
+            choiceRow("Based on", Prefs.AUTO_KIND_NAMES, () -> Prefs.autoKind(this),
+                    i -> Prefs.setAutoKind(this, i), "Choose when Automatic switches.", "auto_kind");
+            if (Prefs.autoKind(this) == 1) {
+                lightFromSlider = hourRow("Light from", Prefs.lightFrom(this), "hour_light",
+                        "Press left or right to set when the light look starts.");
+                darkFromSlider = hourRow("Dark from", Prefs.darkFrom(this), "hour_dark",
+                        "Press left or right to set when the dark look starts.");
+            } else {
+                choiceRow("Location", Prefs.LOCATION_NAMES, () -> Prefs.locationSource(this),
+                        i -> {
+                            Prefs.setLocationSource(this, i);
+                            if (i == 0) grantLocation();
+                        }, "Choose where sunrise and sunset are taken from.", "location");
+                if (Prefs.locationSource(this) == 1) {
+                    TextView coords = Ui.dimText(this, String.format(java.util.Locale.US, "%.2f, %.2f  \u203A",
+                            Prefs.manualLat(this), Prefs.manualLon(this)));
+                    LinearLayout cr = row("Coordinates", coords, "Enter latitude and longitude for sunrise and sunset.");
+                    cr.setTag("coordinates");
+                    cr.setOnClickListener(v -> askCoordinates());
+                }
+            }
+        }
+        section("System");
+        Switch syncTheme = Ui.toggle(this);
+        syncTheme.setChecked(Prefs.syncSystemTheme(this));
+        row("Sync system theme", syncTheme, "Switch the whole TV to light or dark with Best Seat.")
+                .setOnClickListener(v -> {
+                    Prefs.setSyncSystemTheme(this, !Prefs.syncSystemTheme(this));
+                    syncTheme.setChecked(Prefs.syncSystemTheme(this));
+                    SystemTheme.sync(this);
+                });
+    }
+
+    /** One of Dark, Light, Automatic with a check mark. */
+    private void lookRow(String label, int mode, String tag, String hintText) {
+        LinearLayout r = row(label, Ui.dimText(this, Prefs.appearance(this) == mode ? "\u2713" : ""), hintText);
+        r.setTag(tag);
+        r.setOnClickListener(v -> {
+            Prefs.setAppearance(this, mode);
+            reopenAppearance(tag);
+        });
+    }
+
+    /** Rebuild the Appearance page; a changed look needs a fresh activity (colours are read at creation). */
+    private void reopenAppearance(String tag) {
+        if (Prefs.isLight(this) != Ui.light) {
+            focusAfterRecreate = tag;
+            pageAfterRecreate = PAGE_APPEARANCE;
+            recreate();
+            return;
+        }
+        build();
+        focusTag(tag);
+    }
+
+    private Slider hourRow(String label, int hour, String tag, String hintText) {
+        Slider slider = new Slider(this, hour, 0, 23, false);
+        LinearLayout r = row(label, slider, hintText);
+        r.setTag(tag);
+        android.view.View.OnFocusChangeListener f = r.getOnFocusChangeListener();
+        r.setOnFocusChangeListener((v, has) -> {
+            f.onFocusChange(v, has);
+            slider.setFocusedLook(has);
+        });
+        return slider;
+    }
+
+    private void askCoordinates() {
+        Dialogs.askText(this, "Latitude, longitude",
+                String.format(java.util.Locale.US, "%.2f, %.2f", Prefs.manualLat(this), Prefs.manualLon(this)),
+                text -> {
+                    String[] p = text.replace(',', ' ').trim().split("\\s+");
+                    try {
+                        if (p.length != 2) throw new NumberFormatException();
+                        double lat = Double.parseDouble(p[0]);
+                        double lon = Double.parseDouble(p[1]);
+                        if (Math.abs(lat) > 90 || Math.abs(lon) > 180) throw new NumberFormatException();
+                        Prefs.setManualLocation(this, lat, lon);
+                        reopenAppearance("coordinates");
+                    } catch (NumberFormatException e) {
+                        Toast.makeText(this, "Use latitude and longitude, e.g. 52.52, 13.40",
+                                Toast.LENGTH_LONG).show();
+                    }
+                });
+    }
+
+    /** Location from the system needs the permission; grant it through the own adb client, silently. */
+    private void grantLocation() {
+        final android.content.Context app = getApplicationContext();
+        new Thread(() -> {
+            try {
+                if (Permissions.granted(app, Permissions.ADB)) {
+                    tv.bestseat.launcher.switcher.AdbClient.shell(app,
+                            "pm grant " + app.getPackageName() + " android.permission.ACCESS_COARSE_LOCATION", 5000);
+                }
+            } catch (Exception ignored) {
+            }
+        }).start();
     }
 
     private void mainRows() {
@@ -254,8 +373,7 @@ public final class SettingsActivity extends Activity {
         group(PAGE_CONTROL, "Control Center", "Choose and sort the tiles in the Control Center.");
         group(PAGE_SWITCHER, "App Switcher", "Change the bar of recently used apps.");
         section("Look");
-        choiceRow("Appearance", Prefs.APPEARANCE_NAMES, () -> Prefs.appearance(this),
-                i -> Prefs.setAppearance(this, i), "Choose a dark or light look, or light only during the day.", "appearance");
+        group(PAGE_APPEARANCE, "Appearance", "Choose a dark or light look, or let it switch by itself.");
         choiceRow("Font", Fonts.NAMES, () -> Prefs.font(this),
                 i -> Prefs.setFont(this, i), "Choose the font for all launcher text.", "font");
         Switch reduce = Ui.toggle(this);
@@ -272,16 +390,16 @@ public final class SettingsActivity extends Activity {
             blurAll.setChecked(Prefs.blurEnabled(this));
         });
         Switch glass = Ui.toggle(this);
-        glass.setChecked(Prefs.liquidGlass(this));
+        glass.setChecked(Prefs.glass(this));
         LinearLayout glassRow = row("Glass", glass, "Give panels, menus, folders and the dock a glass edge and sheen.");
-        glassRow.setTag("liquid_glass");
+        glassRow.setTag("glass_toggle");
         glassRow.setOnClickListener(v -> {
-            Prefs.setLiquidGlass(this, !Prefs.liquidGlass(this));
+            Prefs.setGlass(this, !Prefs.glass(this));
             // Neu aufbauen, damit die Seite selbst das neue Glas zeigt; Fokus bleibt auf der Zeile.
-            focusAfterRecreate = "liquid_glass";
+            focusAfterRecreate = "glass_toggle";
             recreate();
         });
-        if (LiquidGlass.on) {
+        if (Glass.on) {
             // Regler: Links/Rechts in Fünferschritten (dispatchKeyEvent), wirkt auf alle Glasflächen.
             opacitySlider = new Slider(this, Prefs.glassOpacity(this));
             LinearLayout opacityRow = row("Glass opacity", opacitySlider,
@@ -739,6 +857,9 @@ public final class SettingsActivity extends Activity {
     private Slider opacitySlider;
     /** Slider "Time offset" on the Home Screen page, else null. */
     private Slider offsetSlider;
+    /** Hour sliders of the Appearance page (Automatic by time), else null. */
+    private Slider lightFromSlider;
+    private Slider darkFromSlider;
 
     @Override
     public boolean dispatchKeyEvent(android.view.KeyEvent event) {
@@ -750,7 +871,7 @@ public final class SettingsActivity extends Activity {
                 int step = code == android.view.KeyEvent.KEYCODE_DPAD_RIGHT ? 5 : -5;
                 opacitySlider.setValue(opacitySlider.value() + step);
                 Prefs.setGlassOpacity(this, opacitySlider.value());
-                LiquidGlass.opacity = opacitySlider.value();
+                Glass.opacity = opacitySlider.value();
             }
             return true;
         }
@@ -761,6 +882,19 @@ public final class SettingsActivity extends Activity {
                 Prefs.setClockOffset(this, offsetSlider.value());
             }
             return true;
+        }
+        if (focusedRow != null && PAGE_APPEARANCE.equals(page)
+                && (code == android.view.KeyEvent.KEYCODE_DPAD_LEFT || code == android.view.KeyEvent.KEYCODE_DPAD_RIGHT)) {
+            Slider hs = "hour_light".equals(focusedRow.getTag()) ? lightFromSlider
+                    : "hour_dark".equals(focusedRow.getTag()) ? darkFromSlider : null;
+            if (hs != null) {
+                if (event.getAction() == android.view.KeyEvent.ACTION_DOWN) {
+                    hs.setValue(hs.value() + (code == android.view.KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : -1));
+                    if (hs == lightFromSlider) Prefs.setLightFrom(this, hs.value());
+                    else Prefs.setDarkFrom(this, hs.value());
+                }
+                return true;
+            }
         }
         if (movingId != null && event.getAction() == android.view.KeyEvent.ACTION_DOWN) {
             if (code == android.view.KeyEvent.KEYCODE_DPAD_UP) return moveControl(-1);

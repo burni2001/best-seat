@@ -62,9 +62,9 @@ final class GlassDrawable extends Drawable {
         float h = stroke.getStrokeWidth() / 2f;
         box.inset(h, h);
         canvas.drawRoundRect(box, radius, radius, stroke);
-        if (LiquidGlass.on) {
+        if (Glass.on) {
             box.set(b);
-            LiquidGlass.draw(canvas, box, radius, LiquidGlass.density(), 1f);
+            Glass.draw(canvas, box, radius, Glass.density(), 1f);
         }
     }
 

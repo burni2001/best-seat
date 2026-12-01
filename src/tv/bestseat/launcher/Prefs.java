@@ -9,7 +9,7 @@ public final class Prefs {
     // Schlüssel in der Datei „settings“ (auch im Layout-Backup enthalten, deshalb nie umbenennen).
     private static final String K_APPEARANCE = "appearance";
     private static final String K_SETUP_DONE = "setup_done";
-    private static final String K_LIQUID_GLASS = "liquid_glass";
+    private static final String K_GLASS = "liquid_glass";
     private static final String K_GLASS_OPACITY = "glass_opacity";
     private static final String K_BACKGROUND = "background";
     private static final String K_BLUR_ALL = "blur_all";
@@ -202,6 +202,15 @@ public final class Prefs {
         put(c, K_BACKGROUND, value);
     }
 
+    /** Let the system night mode follow the own Light/Dark (needs adb access). */
+    static boolean syncSystemTheme(Context c) {
+        return getBool(c, "sync_system_theme", true);
+    }
+
+    static void setSyncSystemTheme(Context c, boolean value) {
+        put(c, "sync_system_theme", value);
+    }
+
     /** Ein Schalter für alle Weichzeichner-Effekte (Hintergrund, Ordner, Fenster, App Switcher). */
     public static boolean blurEnabled(Context c) {
         return getBool(c, K_BLUR_ALL, true);
@@ -340,13 +349,121 @@ public final class Prefs {
         put(c, K_APPEARANCE, index);
     }
 
-    /** Hell bei „Light“, bei „Automatic“ von 7 bis 19 Uhr (Zeitzone wie die Uhren). */
+    /** Light with "Light"; with "Automatic" from sunrise to sunset (7 to 19 h where there is no sun event). */
     static boolean isLight(Context c) {
         int mode = appearance(c);
         if (mode != 2) return mode == 1;
-        java.util.Calendar now = java.util.Calendar.getInstance(clockTimeZone(c));
-        int hour = now.get(java.util.Calendar.HOUR_OF_DAY);
+        long now = System.currentTimeMillis();
+        if (autoKind(c) == 1) {
+            int hour = java.util.Calendar.getInstance(clockTimeZone(c)).get(java.util.Calendar.HOUR_OF_DAY);
+            int from = lightFrom(c), to = darkFrom(c);
+            return from <= to ? hour >= from && hour < to : hour >= from || hour < to;
+        }
+        double[] loc = sunLocation(c);
+        long[] t = Sun.times(loc[0], loc[1], now, clockTimeZone(c));
+        if (t != null) return now >= t[0] && now < t[1];
+        int hour = java.util.Calendar.getInstance(clockTimeZone(c)).get(java.util.Calendar.HOUR_OF_DAY);
         return hour >= 7 && hour < 19;
+    }
+
+    // ---- Automatic look: by sunrise and sunset (0) or by fixed hours (1)
+
+    static final String[] AUTO_KIND_NAMES = {"Sunrise and sunset", "Time"};
+
+    static int autoKind(Context c) {
+        int i = getInt(c, "auto_kind", 0);
+        return i == 1 ? 1 : 0;
+    }
+
+    static void setAutoKind(Context c, int index) {
+        put(c, "auto_kind", index);
+    }
+
+    /** Hour (0..23, clock time) from which the light look starts. */
+    static int lightFrom(Context c) {
+        return Math.max(0, Math.min(23, getInt(c, "light_from", 7)));
+    }
+
+    /** Hour (0..23, clock time) from which the dark look starts. */
+    static int darkFrom(Context c) {
+        return Math.max(0, Math.min(23, getInt(c, "dark_from", 19)));
+    }
+
+    static void setLightFrom(Context c, int hour) {
+        put(c, "light_from", Math.max(0, Math.min(23, hour)));
+    }
+
+    static void setDarkFrom(Context c, int hour) {
+        put(c, "dark_from", Math.max(0, Math.min(23, hour)));
+    }
+
+    // ---- Location for sunrise and sunset: from the system or typed in
+
+    static final String[] LOCATION_NAMES = {"System", "Manual"};
+
+    static int locationSource(Context c) {
+        int i = getInt(c, "location_source", 0);
+        return i >= 0 && i < LOCATION_NAMES.length ? i : 0;
+    }
+
+    static void setLocationSource(Context c, int index) {
+        put(c, "location_source", index);
+    }
+
+    /** Typed-in position in hundredths of a degree; default Berlin. */
+    static double manualLat(Context c) {
+        return getInt(c, "location_lat", 5252) / 100.0;
+    }
+
+    static double manualLon(Context c) {
+        return getInt(c, "location_lon", 1340) / 100.0;
+    }
+
+    static void setManualLocation(Context c, double lat, double lon) {
+        put(c, "location_lat", (int) Math.round(lat * 100));
+        put(c, "location_lon", (int) Math.round(lon * 100));
+    }
+
+    /** {latitude, longitude}: last system position if chosen and known, else the typed-in one. */
+    static double[] sunLocation(Context c) {
+        if (locationSource(c) == 0
+                && c.checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION)
+                == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            try {
+                android.location.LocationManager lm = (android.location.LocationManager)
+                        c.getSystemService(Context.LOCATION_SERVICE);
+                android.location.Location best = null;
+                for (String p : lm.getAllProviders()) {
+                    android.location.Location l = lm.getLastKnownLocation(p);
+                    if (l != null && (best == null || l.getTime() > best.getTime())) best = l;
+                }
+                if (best != null) return new double[]{best.getLatitude(), best.getLongitude()};
+            } catch (Exception ignored) {
+            }
+        }
+        return new double[]{manualLat(c), manualLon(c)};
+    }
+
+    /** Epoch millis of the next sunrise or sunset in Automatic mode, or 0. */
+    static long nextThemeChange(Context c) {
+        if (appearance(c) != 2) return 0;
+        if (autoKind(c) == 1) {
+            // Next full hour at which the look switches (clock time zone).
+            java.util.Calendar cal = java.util.Calendar.getInstance(clockTimeZone(c));
+            long best = 0;
+            for (int hour : new int[]{lightFrom(c), darkFrom(c)}) {
+                java.util.Calendar t = (java.util.Calendar) cal.clone();
+                t.set(java.util.Calendar.HOUR_OF_DAY, hour);
+                t.set(java.util.Calendar.MINUTE, 0);
+                t.set(java.util.Calendar.SECOND, 0);
+                t.set(java.util.Calendar.MILLISECOND, 0);
+                if (t.getTimeInMillis() <= cal.getTimeInMillis()) t.add(java.util.Calendar.DAY_OF_MONTH, 1);
+                if (best == 0 || t.getTimeInMillis() < best) best = t.getTimeInMillis();
+            }
+            return best;
+        }
+        double[] loc = sunLocation(c);
+        return Sun.nextChange(loc[0], loc[1], System.currentTimeMillis(), clockTimeZone(c));
     }
 
     // ---- Schrift (W115): Roboto oder eine mitgelieferte freie Schrift (Fonts.NAMES)
@@ -393,18 +510,18 @@ public final class Prefs {
         put(c, K_SETUP_DONE, value);
     }
 
-    /** Flächen als Glas mit Glanz und Lichtrand zeichnen (Nachbildung von Liquid Glass). */
-    static boolean liquidGlass(Context c) {
-        return getBool(c, K_LIQUID_GLASS, false);
+    /** Flächen als Glas mit Glanz und Lichtrand zeichnen. */
+    static boolean glass(Context c) {
+        return getBool(c, K_GLASS, false);
     }
 
-    static void setLiquidGlass(Context c, boolean value) {
-        put(c, K_LIQUID_GLASS, value);
+    static void setGlass(Context c, boolean value) {
+        put(c, K_GLASS, value);
     }
 
     /** Deckkraft aller Glasflächen, 0..100; der Standard entspricht dem bisherigen Aussehen. */
     static int glassOpacity(Context c) {
-        return Math.max(0, Math.min(100, getInt(c, K_GLASS_OPACITY, LiquidGlass.OPACITY_DEFAULT)));
+        return Math.max(0, Math.min(100, getInt(c, K_GLASS_OPACITY, Glass.OPACITY_DEFAULT)));
     }
 
     static void setGlassOpacity(Context c, int value) {

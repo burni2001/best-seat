@@ -217,6 +217,9 @@ final class HomeFolders {
             folderPanel.dialog.dismiss();
             choose(tile);
         });
+        if (tile.kind == Tile.APP && tile.pkg != null && tile.available && home.canDelete(tile.pkg)) {
+            Dialogs.actionRow(home, p, "Delete App", "\u2296", true, () -> home.deleteApp(tile.pkg));
+        }
         Dialogs.actionRow(home, p, "Hide from Home Screen", () -> {
             String folder = home.store.folderOf(tile.key);
             folderPanel.dialog.dismiss();

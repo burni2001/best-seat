@@ -142,7 +142,7 @@ final class CcTiles {
         b.setClickable(true);
         b.setContentDescription(title);
         // Glass wie tvOS 26: kleine Kacheln rund.
-        float r = LiquidGlass.on ? Ui.dp(cc, 999) : Ui.dp(cc, TILE_RADIUS_DP);
+        float r = Glass.on ? Ui.dp(cc, 999) : Ui.dp(cc, TILE_RADIUS_DP);
         b.setBackground(bg(false, r, b));
         Ui.tileShadow(b);
         final String id = buildingId;
@@ -202,7 +202,7 @@ final class CcTiles {
         b.setFocusable(true);
         b.setClickable(true);
         // Glass wie tvOS 26: halbe Kacheln als Pille, die große stärker gerundet.
-        float r = !LiquidGlass.on ? Ui.dp(cc, TILE_RADIUS_DP) : big ? Ui.dp(cc, BIG_GLASS_RADIUS_DP) : Ui.dp(cc, 999);
+        float r = !Glass.on ? Ui.dp(cc, TILE_RADIUS_DP) : big ? Ui.dp(cc, BIG_GLASS_RADIUS_DP) : Ui.dp(cc, 999);
         b.setBackground(bg(false, r, b));
         Ui.tileShadow(b);
         final String id = buildingId;
@@ -242,13 +242,13 @@ final class CcTiles {
 
     /** Kachelfläche; bei Glass mit dem unscharfen Hintergrund darunter (Milchglas), fokussiert weiß. */
     private android.graphics.drawable.Drawable bg(boolean focused, float r, View host) {
-        if (!focused && LiquidGlass.on && cc.glassBackdrop != null) {
-            LiquidGlass.Rounded d = new LiquidGlass.Rounded(LiquidGlass.density(), 1f).backdrop(cc.glassBackdrop, host);
+        if (!focused && Glass.on && cc.glassBackdrop != null) {
+            Glass.Rounded d = new Glass.Rounded(Glass.density(), 1f).backdrop(cc.glassBackdrop, host);
             d.setColor(Ui.glassTint());
             d.setCornerRadius(r);
             return d;
         }
-        if (!focused && LiquidGlass.on) return cc.solidGlass(r);
+        if (!focused && Glass.on) return cc.solidGlass(r);
         return Ui.tileBg(focused ? Ui.ROW_FOCUSED : Ui.ROW, r);
     }
 }

@@ -29,12 +29,12 @@ final class FolderDrawable extends Drawable {
     static volatile android.graphics.Bitmap homeShot;
     private static final java.util.Set<FolderDrawable> LIVE =
             java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
-    private final LiquidGlass.Lens lens = new LiquidGlass.Lens();
+    private final Glass.Lens lens = new Glass.Lens();
     private final RectF lensBox = new RectF();
 
     /** Alle Ordnerkacheln neu zeichnen, damit ihre Lupe der neuen Lage oder dem neuen Hintergrund folgt. */
     static void refreshGlass() {
-        if (!LiquidGlass.on) return;
+        if (!Glass.on) return;
         for (FolderDrawable d : new java.util.ArrayList<>(LIVE)) d.invalidateSelf();
     }
 
@@ -50,17 +50,17 @@ final class FolderDrawable extends Drawable {
         }
         bg.setColor(Ui.FOLDER_TILE);
         // Glass: Tönung schwächer, damit der Hintergrund durch die Lupe zu sehen ist.
-        if (LiquidGlass.on) bg.setAlpha(LiquidGlass.alpha(Math.round(Color.alpha(Ui.FOLDER_TILE) * 0.6f)));
+        if (Glass.on) bg.setAlpha(Glass.alpha(Math.round(Color.alpha(Ui.FOLDER_TILE) * 0.6f)));
     }
 
     @Override
     public void draw(Canvas c) {
         Rect b = getBounds();
         android.graphics.Bitmap shot = homeShot;
-        if (LiquidGlass.on && shot != null && getCallback() instanceof android.view.View) {
+        if (Glass.on && shot != null && getCallback() instanceof android.view.View) {
             // Glass: Starthintergrund hinter der Kachel durch die Lupe, darüber die Tönung.
             lensBox.set(b);
-            lens.draw(c, lensBox, b.width() * 0.12f, LiquidGlass.density(), shot, (android.view.View) getCallback());
+            lens.draw(c, lensBox, b.width() * 0.12f, Glass.density(), shot, (android.view.View) getCallback());
         }
         c.drawRect(b, bg);
         // Maße wie die tvOS-Ordnerkachel: 3×3 Mini-Kacheln 58×35 in 250×150, Schritt 70 × 44,
@@ -111,10 +111,10 @@ final class FolderDrawable extends Drawable {
             }
             c.restore();
         }
-        if (LiquidGlass.on) {
+        if (Glass.on) {
             // Glass: Ordnerkachel wie eine Glasfläche, schwächer, weil sie ruht. Radius wie die Kacheln.
-            float d = LiquidGlass.density();
-            LiquidGlass.draw(c, new RectF(b), Ui.TILE_RADIUS_DP * d, d, 0.6f);
+            float d = Glass.density();
+            Glass.draw(c, new RectF(b), Ui.TILE_RADIUS_DP * d, d, 0.6f);
         }
     }
 

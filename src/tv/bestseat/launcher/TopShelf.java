@@ -340,7 +340,7 @@ final class TopShelf {
      * animation when stepping through favourites. Only the newest request is published.
      */
     private void updateLensShot(Bitmap from) {
-        if (!LiquidGlass.on) return;
+        if (!Glass.on) return;
         final int gen = lensGen.incrementAndGet();
         final boolean light = Ui.light;
         final int base = Ui.BACKGROUND;

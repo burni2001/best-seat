@@ -50,14 +50,14 @@ final class StatusPill extends LinearLayout {
     private static int pillColor(float depth) {
         int a = Ui.light ? Math.round(HOME_ALPHA_LIGHT + (CC_ALPHA_LIGHT - HOME_ALPHA_LIGHT) * depth)
                 : Math.round(HOME_ALPHA_DARK + (CC_ALPHA_DARK - HOME_ALPHA_DARK) * depth);
-        return Ui.light ? Color.argb(a, 255, 255, 255) : Color.argb(a, LiquidGlass.on ? LiquidGlass.darkLift() : 0, LiquidGlass.on ? LiquidGlass.darkLift() : 0, LiquidGlass.on ? LiquidGlass.darkLift() : 0);
+        return Ui.light ? Color.argb(a, 255, 255, 255) : Color.argb(a, Glass.on ? Glass.darkLift() : 0, Glass.on ? Glass.darkLift() : 0, Glass.on ? Glass.darkLift() : 0);
     }
 
     /** 0 = Farbe der Startseite, 1 = Farbe im Kontrollzentrum. */
     void setDepth(float f) {
         depth = f;
-        if (!bare && solid && pillBg instanceof LiquidGlass.Rounded) {
-            ((LiquidGlass.Rounded) pillBg).solid(Ui.light ? Color.rgb(238, 240, 244) : Color.rgb(28, 30, 36));
+        if (!bare && solid && pillBg instanceof Glass.Rounded) {
+            ((Glass.Rounded) pillBg).solid(Ui.light ? Color.rgb(238, 240, 244) : Color.rgb(28, 30, 36));
             return;
         }
         pillBg.setColor(bare ? Color.TRANSPARENT : pillColor(f));
@@ -75,6 +75,11 @@ final class StatusPill extends LinearLayout {
      * Ohne Hintergrund, solange die Pille der Startseite darunter sichtbar ist:
      * zwei halbtransparente Pillen übereinander ergäben kurz eine dunklere Farbe.
      */
+    /** Clock off (space kept): while this pill hands over to the one on Home, two clocks would stack and flash. */
+    void hideClock() {
+        time.setVisibility(View.INVISIBLE);
+    }
+
     void setBare(boolean b) {
         bare = b;
         setDepth(depth);
@@ -88,8 +93,8 @@ final class StatusPill extends LinearLayout {
         setClipChildren(false);
         setClipToPadding(false);
         setPadding(dp(14), 0, dp(4), 0);
-        // Bei Liquid Glass mit Glanz und Lichtrand, schwächer, weil die Pille ruht.
-        pillBg = LiquidGlass.on ? new LiquidGlass.Rounded(LiquidGlass.density(), 0.6f) : new GradientDrawable();
+        // Bei Glass mit Glanz und Lichtrand, schwächer, weil die Pille ruht.
+        pillBg = Glass.on ? new Glass.Rounded(Glass.density(), 0.6f) : new GradientDrawable();
         pillBg.setColor(pillColor(0f));
         pillBg.setCornerRadius(dp(HEIGHT_DP) / 2f);
         setBackground(pillBg);
@@ -100,7 +105,9 @@ final class StatusPill extends LinearLayout {
         Prefs.applyZone(activity, time);
         time.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         time.setTypeface(Fonts.get(time.getContext(), Fonts.MEDIUM));
-        time.setTextColor(Ui.light ? Color.argb(200, 0, 0, 0) : Color.argb(210, 255, 255, 255));
+        applyClockColor(withControls);
+        // Very light shadow so a white clock stays readable on a light pill.
+        time.setShadowLayer(dp(1), 0, dp(0.5f), Color.argb(55, 0, 0, 0));
         time.setIncludeFontPadding(false);
         LayoutParams tlp = new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         tlp.rightMargin = dp(8);
@@ -179,8 +186,41 @@ final class StatusPill extends LinearLayout {
     }
 
     /** Startseite: Uhrzeit ausblendbar (nur Profilbild). Im Kontrollzentrum bleibt sie immer. */
+    /**
+     * Clock colour. In the Control Center it follows Ui.TEXT (white or dark with the tiles). On Home it follows
+     * the last choice of the Control Center, so both show the same colour; before the first one, the design.
+     */
+    private int clockColor(boolean inControlCenter) {
+        int rgb;
+        if (inControlCenter) rgb = Ui.TEXT;
+        else if (Ui.ccText == 1) rgb = Color.WHITE;
+        else if (Ui.ccText == 2) rgb = Color.rgb(22, 24, 28);
+        else rgb = Ui.light ? Color.rgb(22, 24, 28) : Color.WHITE;
+        // Same colour and full opacity as the other texts (Ui.TEXT).
+        return Color.rgb(Color.red(rgb), Color.green(rgb), Color.blue(rgb));
+    }
+
+    private void applyClockColor(boolean inControlCenter) {
+        time.setTextColor(clockColor(inControlCenter));
+    }
+
+    private android.animation.ValueAnimator clockFade;
+
+    /** Home clock: fade softly to the colour the Control Center would choose now. */
+    private void fadeClockColor() {
+        int to = clockColor(false);
+        int from = time.getCurrentTextColor();
+        if (to == from) return;
+        if (clockFade != null) clockFade.cancel();
+        clockFade = android.animation.ValueAnimator.ofObject(new android.animation.ArgbEvaluator(), from, to);
+        clockFade.setDuration(Ui.ms(260));
+        clockFade.addUpdateListener(a -> time.setTextColor((Integer) a.getAnimatedValue()));
+        clockFade.start();
+    }
+
     void refreshClock() {
         if (controls != null) return;
+        fadeClockColor();
         boolean show = Prefs.showClock(activity);
         time.setVisibility(show ? View.VISIBLE : View.GONE);
         setPadding(dp(show ? 14 : 4), 0, dp(4), 0);

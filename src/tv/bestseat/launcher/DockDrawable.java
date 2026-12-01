@@ -37,7 +37,7 @@ final class DockDrawable extends Drawable {
     DockDrawable(int color, int strokeColor, float strokeWidth, float radius, float maxExtend, float focusRadius) {
         fill.setColor(color);
         // Glass: Leiste durchsichtiger.
-        if (LiquidGlass.on) fill.setAlpha(LiquidGlass.alpha(Math.round(fill.getAlpha() * 0.5f)));
+        if (Glass.on) fill.setAlpha(Glass.alpha(Math.round(fill.getAlpha() * 0.5f)));
         stroke.setColor(strokeColor);
         stroke.setStyle(Paint.Style.STROKE);
         stroke.setStrokeWidth(strokeWidth);
@@ -81,7 +81,7 @@ final class DockDrawable extends Drawable {
         p.addRoundRect(r, new float[] {rl, rl, rr, rr, rr, rr, rl, rl}, Path.Direction.CW);
         c.drawPath(p, fill);
         c.drawPath(p, stroke);
-        if (LiquidGlass.on) LiquidGlass.draw(c, p, r, LiquidGlass.density(), 0.6f);
+        if (Glass.on) Glass.draw(c, p, r, Glass.density(), 0.6f);
     }
 
     @Override

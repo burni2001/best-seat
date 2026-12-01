@@ -38,7 +38,7 @@ final class TileView extends FrameLayout {
     private static final boolean SWEEP = false;
 
     private void glassEdge(boolean focused) {
-        if (!LiquidGlass.on || tile.kind == Tile.FOLDER) return;
+        if (!Glass.on || tile.kind == Tile.FOLDER) return;
         if (sweepAnim != null) sweepAnim.cancel();
         sweepAnim = null;
         edgeOn = focused;
@@ -138,8 +138,8 @@ final class TileView extends FrameLayout {
                 Gravity.CENTER_VERTICAL | Gravity.START);
         addView(gloss, glp);
 
-        updateAvailability();
         setLayoutParams(new LinearLayout.LayoutParams(width, height));
+        updateAvailability();
     }
 
     @Override
@@ -147,15 +147,15 @@ final class TileView extends FrameLayout {
         super.dispatchDraw(canvas);
         // Glass: leichte Lichtkante auf App-Kacheln (Ordner haben ihr eigenes Glas).
         // Nur auf der fokussierten Kachel (Wunsch des Nutzers), beim Fokus mit einem Lichtlauf entlang der Kanten.
-        if (LiquidGlass.on && tile.kind != Tile.FOLDER && !bare && edgeOn) {
+        if (Glass.on && tile.kind != Tile.FOLDER && !bare && edgeOn) {
             edgeBox.set(0, 0, getWidth(), getHeight());
             // Die ruhende Kante kommt erst mit dem Ende des Lichtlaufs: in dessen zweiter Hälfte eingeblendet.
             float rest = sweep < 0f ? 1f : Math.max(0f, (sweep - 0.5f) * 2f);
             if (rest > 0f) {
-                LiquidGlass.edge(canvas, edgeBox, radius, LiquidGlass.density(), 0.35f * rest);
-                LiquidGlass.glint(canvas, edgeBox, radius, rest);
+                Glass.edge(canvas, edgeBox, radius, Glass.density(), 0.35f * rest);
+                Glass.glint(canvas, edgeBox, radius, rest);
             }
-            if (sweep >= 0f) LiquidGlass.sweep(canvas, edgeBox, radius, LiquidGlass.density(), sweep);
+            if (sweep >= 0f) Glass.sweep(canvas, edgeBox, radius, Glass.density(), sweep);
         }
     }
 
@@ -176,27 +176,37 @@ final class TileView extends FrameLayout {
         return d;
     }
 
-    /** Pulsieren der grauen Stick-Kacheln, solange der Stick fehlt (W130). */
-    private android.animation.ValueAnimator pulse;
-    private final Runnable stopPulse = this::stopPulse;
+    /** Eight-spoke spinner over a greyed Stick tile while the Stick reconnects (W130). */
+    private SpokeSpinner spinner;
+    private final Runnable stopSpinner = this::stopSpinner;
 
     void updateAvailability() {
-        // Fehlende USB-Apps: kein Symbol, dafür blass und grau (Wunsch des Nutzers).
-        stopPulse();
-        setAlpha(tile.available ? 1f : GHOST_ALPHA);
-        if (!tile.available) {
-            // Kurz nach dem Erscheinen der Startseite pulsieren sie langsam: man sieht, dass noch etwas kommt.
-            long left = HomeActivity.ghostPulseLeft();
-            if (left > 0 && !Prefs.reduceMotion(getContext())) {
-                pulse = android.animation.ValueAnimator.ofFloat(GHOST_ALPHA, 0.62f);
-                pulse.setDuration(Ui.ms(900));
-                pulse.setRepeatMode(android.animation.ValueAnimator.REVERSE);
-                pulse.setRepeatCount(android.animation.ValueAnimator.INFINITE);
-                pulse.setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator());
-                pulse.addUpdateListener(a -> setAlpha((float) a.getAnimatedValue()));
-                pulse.start();
-                postDelayed(stopPulse, left);
+        // Missing USB apps: no symbol, faded and grey (user request). The content is dimmed, not the whole view,
+        // so the spinner on top stays fully white.
+        removeCallbacks(stopSpinner);
+        float dim = tile.available ? 1f : GHOST_ALPHA;
+        for (int i = 0; i < getChildCount(); i++) {
+            View child = getChildAt(i);
+            if (child != spinner && child != gloss) child.setAlpha(dim);
+        }
+        if (getBackground() != null) getBackground().mutate().setAlpha(Math.round(255 * dim));
+        setElevation(Ui.dp(getContext(), tile.available ? 2 : 0));
+        long left = tile.available ? 0 : HomeActivity.ghostPulseLeft();
+        if (left > 0) {
+            // Shortly after Home appears a missing tile shows the spinner: something is still coming.
+            if (spinner == null) {
+                spinner = new SpokeSpinner(getContext());
+                int s = Math.round(Math.min(getLayoutParams() != null ? getLayoutParams().width : 0,
+                        getLayoutParams() != null ? getLayoutParams().height : 0) * 0.34f);
+                if (s <= 0) s = Ui.dp(getContext(), 40);
+                addView(spinner, new LayoutParams(s, s, Gravity.CENTER));
             }
+            spinner.setVisibility(VISIBLE);
+            spinner.setTurning(!Prefs.reduceMotion(getContext()));
+            postDelayed(stopSpinner, left);
+        } else if (spinner != null) {
+            spinner.setTurning(false);
+            spinner.setVisibility(GONE);
         }
         if (tile.available) {
             setLayerType(LAYER_TYPE_NONE, null);
@@ -211,22 +221,17 @@ final class TileView extends FrameLayout {
 
     private static final float GHOST_ALPHA = 0.32f;
 
-    private void stopPulse() {
-        removeCallbacks(stopPulse);
-        if (pulse == null) return;
-        pulse.cancel();
-        pulse = null;
-        if (!tile.available) setAlpha(GHOST_ALPHA);
+    private void stopSpinner() {
+        removeCallbacks(stopSpinner);
+        if (spinner == null) return;
+        spinner.setTurning(false);
+        spinner.setVisibility(GONE);
     }
 
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
-        removeCallbacks(stopPulse);
-        if (pulse != null) {
-            pulse.cancel();
-            pulse = null;
-        }
+        removeCallbacks(stopSpinner);
     }
 
     /** Fokus-Animation; dx/dy = Richtung der letzten Pfeiltaste (-1, 0, 1). */

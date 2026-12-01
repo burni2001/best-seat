@@ -103,13 +103,13 @@ final class Dialogs {
         int p = Ui.dp(activity, narrow ? 0 : 16);
         panel.setPadding(p, 0, p, Ui.dp(activity, narrow ? 5 : 12));
         // Glass: so rund wie die große Kachel im Kontrollzentrum (24 dp).
-        float radius = Ui.dp(activity, LiquidGlass.on ? 24 : 15);
+        float radius = Ui.dp(activity, Glass.on ? 24 : 15);
         android.graphics.drawable.GradientDrawable panelBg = Ui.material(activity, radius);
         // Glass: eigenes Milchglas mit Lupe statt der Fensterunschärfe des TVs, die nur grob in Blöcken
         // rechnet und durch das durchsichtige Menü als eckige Rechtecke durchschien.
-        if (LiquidGlass.on && panelBg instanceof LiquidGlass.Rounded) {
+        if (Glass.on && panelBg instanceof Glass.Rounded) {
             android.graphics.Bitmap shot = screenBehind(activity);
-            if (shot != null) ((LiquidGlass.Rounded) panelBg).backdrop(shot, panel);
+            if (shot != null) ((Glass.Rounded) panelBg).backdrop(shot, panel);
         }
         panel.setBackground(panelBg);
         panel.setElevation(Ui.dp(activity, 15));
@@ -147,7 +147,7 @@ final class Dialogs {
         panel.setOutlineProvider(new RoundedOutline(radius));
         panel.setClipToOutline(!narrow);
         panel.setClipChildren(!narrow);
-        if (narrow && LiquidGlass.on) {
+        if (narrow && Glass.on) {
             // Glass: Die fokussierte Pille bleibt im Kasten, mit etwas Abstand zur runden Kante (Wunsch des Nutzers).
             int in = Ui.dp(activity, 8);
             content.setPadding(in, Ui.dp(activity, 3), in, Ui.dp(activity, 3));
@@ -168,7 +168,7 @@ final class Dialogs {
 
         // Milchglas, wo der TV Fensterunschärfe kann; sonst bleibt die dunkle Fläche.
         Window w = dialog.getWindow();
-        if (w != null && Build.VERSION.SDK_INT >= 31 && Prefs.blurEnabled(activity) && !LiquidGlass.on) {
+        if (w != null && Build.VERSION.SDK_INT >= 31 && Prefs.blurEnabled(activity) && !Glass.on) {
             w.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND);
             WindowManager.LayoutParams a = w.getAttributes();
             a.setBlurBehindRadius(Ui.dp(activity, 30));
@@ -234,9 +234,9 @@ final class Dialogs {
         t.setPadding(Ui.dp(activity, 15), Ui.dp(activity, 4), Ui.dp(activity, 15), Ui.dp(activity, 5));
         // Glass: echte Pille aus Glas mit Lupe wie der Kasten (Wunsch des Nutzers); sonst Radius 6 wie tvOS.
         android.graphics.drawable.GradientDrawable titleBg = Ui.roundedGlass(Ui.FOLDER_PILL,
-                Ui.dp(activity, LiquidGlass.on ? 999 : 6), 0.8f);
+                Ui.dp(activity, Glass.on ? 999 : 6), 0.8f);
         t.setBackground(titleBg);
-        if (LiquidGlass.on) t.setPadding(Ui.dp(activity, 20), Ui.dp(activity, 5), Ui.dp(activity, 20), Ui.dp(activity, 6));
+        if (Glass.on) t.setPadding(Ui.dp(activity, 20), Ui.dp(activity, 5), Ui.dp(activity, 20), Ui.dp(activity, 6));
         LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT);
         tp.bottomMargin = Ui.dp(activity, 18);
@@ -246,13 +246,13 @@ final class Dialogs {
         box.setOrientation(LinearLayout.VERTICAL);
         int p = Ui.dp(activity, 18);
         // tvOS: Kasten schwarz 45 % (hell #FEFDFF 50 %), Radius 60 px.
-        int boxA = LiquidGlass.on ? (Ui.light ? 65 : 55) : (Ui.light ? 128 : 115);
+        int boxA = Glass.on ? (Ui.light ? 65 : 55) : (Ui.light ? 128 : 115);
         android.graphics.drawable.GradientDrawable boxBg = Ui.roundedGlass(
                 Ui.light ? Color.argb(boxA, 254, 253, 255) : Color.argb(boxA, 0, 0, 0), Ui.dp(activity, 30), 1f);
         // Glass: Der Kasten zeigt das unscharfe Bild dahinter durch eine Lupe (wie die Kacheln im Kontrollzentrum).
-        final android.graphics.Bitmap lensShot = LiquidGlass.on ? lensBackdrop(backdrop) : null;
-        if (lensShot != null && boxBg instanceof LiquidGlass.Rounded) ((LiquidGlass.Rounded) boxBg).backdrop(lensShot, box);
-        if (lensShot != null && titleBg instanceof LiquidGlass.Rounded) ((LiquidGlass.Rounded) titleBg).backdrop(lensShot, t);
+        final android.graphics.Bitmap lensShot = Glass.on ? lensBackdrop(backdrop) : null;
+        if (lensShot != null && boxBg instanceof Glass.Rounded) ((Glass.Rounded) boxBg).backdrop(lensShot, box);
+        if (lensShot != null && titleBg instanceof Glass.Rounded) ((Glass.Rounded) titleBg).backdrop(lensShot, t);
         box.setBackground(boxBg);
         box.setOutlineProvider(new RoundedOutline(Ui.dp(activity, 30)));
         box.setClipToOutline(true);
@@ -354,9 +354,9 @@ final class Dialogs {
         LinearLayout box = (LinearLayout) p.box;
         android.graphics.drawable.GradientDrawable boxBg = Ui.material(activity, Ui.dp(activity, 24));
         // Glass: dasselbe Milchglas wie bei den Menüs, sonst nur halbtransparent ohne Unschärfe (Wunsch des Nutzers).
-        if (LiquidGlass.on && boxBg instanceof LiquidGlass.Rounded) {
+        if (Glass.on && boxBg instanceof Glass.Rounded) {
             android.graphics.Bitmap shot = screenBehind(activity);
-            if (shot != null) ((LiquidGlass.Rounded) boxBg).backdrop(shot, box);
+            if (shot != null) ((Glass.Rounded) boxBg).backdrop(shot, box);
         }
         box.setBackground(boxBg);
         box.setOutlineProvider(new RoundedOutline(Ui.dp(activity, 24)));
@@ -395,7 +395,7 @@ final class Dialogs {
         text.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 14.5f);
         row.addView(text);
         // Glass: Knöpfe als Pillen wie die Zeilen der Menüs.
-        float r = Ui.dp(activity, LiquidGlass.on ? 999 : 8);
+        float r = Ui.dp(activity, Glass.on ? 999 : 8);
         row.setBackground(Ui.rounded(Ui.BUTTON, r));
         row.setOnFocusChangeListener((v, has) -> {
             v.setBackground(Ui.rounded(has ? Ui.MENU_FOCUSED : Ui.BUTTON, r));
@@ -465,7 +465,7 @@ final class Dialogs {
         row.setClickable(true);
         row.setMinimumHeight(Ui.dp(activity, 35));
         // Glass: Pille braucht mehr Abstand, sonst klebt der Text an der runden Kante.
-        int side = Ui.dp(activity, LiquidGlass.on ? 14 : 8);
+        int side = Ui.dp(activity, Glass.on ? 14 : 8);
         row.setPadding(side, 0, side, 0);
         TextView text = Ui.text(activity, label, 13, Ui.TEXT, true);
         text.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 12.5f);
@@ -482,14 +482,14 @@ final class Dialogs {
         }
         final TextView symView = sym;
         // Glass: Fokus als Pille (Wunsch des Nutzers).
-        float r = LiquidGlass.on ? Ui.dp(activity, 999) : Ui.dp(activity, 8.5f);
+        float r = Glass.on ? Ui.dp(activity, 999) : Ui.dp(activity, 8.5f);
         row.setOnFocusChangeListener((v, has) -> {
             v.setBackground(has ? Ui.rounded(Ui.MENU_FOCUSED, r) : null);
             text.setTextColor(has ? focused : normal);
             if (symView != null) symView.setTextColor(has ? focused : normal);
             // tvOS: Die fokussierte Zeile ist so breit wie das Menü plus ein Stück darüber hinaus.
             // Glass: ohne Zoom und Anheben, die Pille liegt im Kasten (Wunsch des Nutzers).
-            if (!LiquidGlass.on) {
+            if (!Glass.on) {
                 v.animate().scaleX(has ? 1.08f : 1f).scaleY(has ? 1.1f : 1f)
                         .translationZ(has ? Ui.dp(activity, 8) : 0).setDuration(Ui.ms(140)).start();
             }

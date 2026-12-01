@@ -64,6 +64,9 @@ final class Ui {
         setLight(false);
     }
 
+    /** Last text colour the Control Center chose from its background: 0 = theme, 1 = white, 2 = dark. */
+    static int ccText;
+
     static void setLight(boolean value) {
         light = value;
         if (value) {
@@ -116,8 +119,10 @@ final class Ui {
     /** Design für diese Seite festlegen; liefert, ob es hell ist. */
     static boolean apply(android.content.Context context) {
         setLight(Prefs.isLight(context));
-        LiquidGlass.on = Prefs.liquidGlass(context);
-        LiquidGlass.opacity = Prefs.glassOpacity(context);
+        Glass.on = Prefs.glass(context);
+        Glass.opacity = Prefs.glassOpacity(context);
+        // A screen of Best Seat is in front: the system theme may follow now.
+        if (context instanceof android.app.Activity) SystemTheme.sync(context);
         return light;
     }
     static final int ACCENT = Color.rgb(74, 144, 255);
@@ -173,9 +178,9 @@ final class Ui {
         // Der TV meldet Fensterunschärfe als aktiv, zeichnet sie aber nicht: Die Kästen dahinter
         // schimmerten scharf durch. Darum deckend statt Milchglas.
         int color = Color.rgb(Color.red(MATERIAL), Color.green(MATERIAL), Color.blue(MATERIAL));
-        GradientDrawable d = LiquidGlass.on ? new LiquidGlass.Rounded(LiquidGlass.density(), 1f) : new GradientDrawable();
+        GradientDrawable d = Glass.on ? new Glass.Rounded(Glass.density(), 1f) : new GradientDrawable();
         // Glass: durchsichtiger, der Hintergrund scheint durch (Wunsch des Nutzers).
-        if (LiquidGlass.on) color = Color.argb(light ? 135 : 125, Color.red(color), Color.green(color), Color.blue(color));
+        if (Glass.on) color = Color.argb(light ? 135 : 125, Color.red(color), Color.green(color), Color.blue(color));
         d.setColor(color);
         d.setCornerRadius(radiusPx);
         d.setStroke(Math.max(1, dp(context, 0.5f)), MATERIAL_STROKE);
@@ -184,7 +189,7 @@ final class Ui {
 
     /** Wie rounded(), bei Glass mit Glanz und Lichtrand (strength 1 = Fenster, 0.6 = ruhende Flächen). */
     static GradientDrawable roundedGlass(int color, float radiusPx, float strength) {
-        GradientDrawable d = LiquidGlass.on ? new LiquidGlass.Rounded(LiquidGlass.density(), strength)
+        GradientDrawable d = Glass.on ? new Glass.Rounded(Glass.density(), strength)
                 : new GradientDrawable();
         d.setColor(color);
         d.setCornerRadius(radiusPx);
@@ -196,7 +201,7 @@ final class Ui {
      * mit Lichtkante), fokussiert weiß mit leichter Kante. Sonst wie rounded().
      */
     static GradientDrawable tileBg(int color, float radiusPx) {
-        if (!LiquidGlass.on) return rounded(color, radiusPx);
+        if (!Glass.on) return rounded(color, radiusPx);
         if (color == ROW) return roundedGlass(glassTint(), radiusPx, 1f);
         return roundedGlass(color, radiusPx, 0.45f);
     }
@@ -204,12 +209,12 @@ final class Ui {
     /** Tönung einer Glas-Kachel (über dem unscharfen Hintergrund, falls vorhanden). */
     static int glassTint() {
         // Dunkel so dunkel wie die Statuspille oben (schwarz 110, Wunsch des Nutzers).
-        return light ? Color.argb(88, 255, 255, 255) : Color.argb(110, LiquidGlass.darkLift(), LiquidGlass.darkLift(), LiquidGlass.darkLift());
+        return light ? Color.argb(88, 255, 255, 255) : Color.argb(110, Glass.darkLift(), Glass.darkLift(), Glass.darkLift());
     }
 
     /** Wie evenShadow, bei Glass ohne Schatten: Er schiene durch die durchsichtige Kachel als dunkler Fleck. */
     static void tileShadow(android.view.View v) {
-        if (!LiquidGlass.on) {
+        if (!Glass.on) {
             evenShadow(v);
             return;
         }
@@ -246,7 +251,7 @@ final class Ui {
         row.setClickable(true);
         // tvOS-Listen: Radius 16 px; Fokus weiß 90 % mit dunkler Schrift.
         // Glass: Zeilen als Pille, aber ohne Glaseffekt (Wunsch des Nutzers).
-        float r = LiquidGlass.on ? dp(context, 999) : dp(context, 9);
+        float r = Glass.on ? dp(context, 999) : dp(context, 9);
         row.setBackground(rounded(ROW, r));
         evenShadow(row);
         row.setOnFocusChangeListener((v, has) -> {
