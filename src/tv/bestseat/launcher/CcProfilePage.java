@@ -186,6 +186,8 @@ final class CcProfilePage {
         cc.body.addView(name);
         TextView hint = Ui.dimText(cc, "Choose your profile picture");
         hint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        hint.setTextColor(Color.WHITE);
+        hint.setShadowLayer(Ui.dp(cc, 1.5f), 0, Ui.dp(cc, 0.5f), Color.argb(110, 0, 0, 0));
         hint.setPadding(Ui.dp(cc, 4), 0, 0, Ui.dp(cc, 10));
         cc.body.addView(hint);
         Profiles.Profile me = Profiles.current(cc);
@@ -237,6 +239,8 @@ final class CcProfilePage {
         // Hintergrundfarbe: das eigene Bild auf jeder Farbe, die gewählte mit dünnem Ring.
         TextView colorTitle = Ui.dimText(cc, "Background");
         colorTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        colorTitle.setTextColor(Color.WHITE);
+        colorTitle.setShadowLayer(Ui.dp(cc, 1.5f), 0, Ui.dp(cc, 0.5f), Color.argb(110, 0, 0, 0));
         colorTitle.setPadding(Ui.dp(cc, 4), Ui.dp(cc, 4), 0, Ui.dp(cc, 8));
         cc.body.addView(colorTitle);
         for (int i = 0; i < Avatars.colorCount(); i++) {

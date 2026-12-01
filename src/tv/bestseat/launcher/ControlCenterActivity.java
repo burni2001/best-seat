@@ -455,6 +455,24 @@ public final class ControlCenterActivity extends Activity {
             }
             return true;
         }
+        // Picture/background grid: right at the end of a row continues in the next row instead of closing.
+        if (code == KeyEvent.KEYCODE_DPAD_RIGHT && "profile_edit".equals(body.getTag())) {
+            View f = getCurrentFocus();
+            if (f != null && f.getParent() instanceof LinearLayout && f.getParent().getParent() == body) {
+                LinearLayout row = (LinearLayout) f.getParent();
+                if (row.getChildAt(row.getChildCount() - 1) == f && row != body) {
+                    for (int i = body.indexOfChild(row) + 1; i < body.getChildCount(); i++) {
+                        View n = body.getChildAt(i);
+                        if (n instanceof LinearLayout && !n.isFocusable() && ((LinearLayout) n).getChildCount() > 0
+                                && ((LinearLayout) n).getChildAt(0).isFocusable()) {
+                            if (event.getAction() == KeyEvent.ACTION_DOWN) ((LinearLayout) n).getChildAt(0).requestFocus();
+                            return true;
+                        }
+                    }
+                    return true;
+                }
+            }
+        }
         // W85: Am Ende in jeder Richtung (oben, unten, links, rechts) raus aus dem Kontrollzentrum.
         // Nur beim ersten Druck, nicht beim Halten: Durchlaufen einer Liste endet sonst ungewollt.
         int dir = CcFocus.arrowDirection(code);
