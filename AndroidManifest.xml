@@ -195,5 +195,9 @@
                 <action android:name="android.net.VpnService" />
             </intent-filter>
         </service>
+        <provider
+            android:name=".ThemeProvider"
+            android:authorities="tv.bestseat.launcher.theme"
+            android:exported="true" />
     </application>
 </manifest>
