@@ -636,17 +636,6 @@ public final class SettingsActivity extends Activity {
                             .setClass(this, HomeActivity.class)));
         }
 
-        Switch usbNotice = Ui.toggle(this);
-        usbNotice.setChecked(Prefs.hideUsbNotice(this));
-        row("Hide USB notice", usbNotice, "Close the full-screen \u201CUSB storage missing\u201D message right away.")
-                .setOnClickListener(v -> {
-                    Prefs.setHideUsbNotice(this, !Prefs.hideUsbNotice(this));
-                    usbNotice.setChecked(Prefs.hideUsbNotice(this));
-                    if (Prefs.hideUsbNotice(this) && !tv.bestseat.launcher.switcher.AdbAccess.hasKey(this)) {
-                        Toast.makeText(this, "Allow adb access first (App Switcher settings)", Toast.LENGTH_LONG).show();
-                    }
-                });
-
         section("Top bar");
         Switch clockSwitch = Ui.toggle(this);
         clockSwitch.setChecked(Prefs.showClock(this));

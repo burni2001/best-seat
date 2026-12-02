@@ -110,7 +110,6 @@ public final class HomeActivity extends Activity
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        UsbNotice.install(this);
         builtLight = Ui.apply(this);
         builtFont = Prefs.font(this);
         builtGlass = Glass.on;

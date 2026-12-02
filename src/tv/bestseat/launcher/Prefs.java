@@ -17,7 +17,6 @@ public final class Prefs {
     private static final String K_COLUMNS = "columns";
     private static final String K_FAVORITES = "favorites";
     private static final String K_FONT = "font";
-    private static final String K_HIDE_USB_NOTICE = "hide_usb_notice";
     private static final String K_NON_TV_APPS = "non_tv_apps";
     private static final String K_REDUCE_MOTION = "reduce_motion";
     private static final String K_SAVER_CLOCK = "saver_clock";
@@ -218,15 +217,6 @@ public final class Prefs {
 
     static void setBlurEnabled(Context c, boolean value) {
         put(c, K_BLUR_ALL, value);
-    }
-
-    /** Vollbild „USB-Speicher fehlt“ nach dem Aufwachen automatisch schließen (braucht adb-Freigabe). */
-    static boolean hideUsbNotice(Context c) {
-        return getBool(c, K_HIDE_USB_NOTICE, true);
-    }
-
-    static void setHideUsbNotice(Context c, boolean value) {
-        put(c, K_HIDE_USB_NOTICE, value);
     }
 
     /** Uhrzeit in der Pille der Startseite (aus = nur das Profilbild). */
