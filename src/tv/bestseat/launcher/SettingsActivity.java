@@ -608,6 +608,13 @@ public final class SettingsActivity extends Activity {
             shine.setChecked(Prefs.shine(this));
         });
 
+        Switch usbSpin = Ui.toggle(this);
+        usbSpin.setChecked(Prefs.usbSpinner(this));
+        row("Spinner on USB apps", usbSpin, "Show a spinner on missing USB apps. Off: the tile pulses.").setOnClickListener(v -> {
+            Prefs.setUsbSpinner(this, !Prefs.usbSpinner(this));
+            usbSpin.setChecked(Prefs.usbSpinner(this));
+        });
+
         Switch settingsTile = Ui.toggle(this);
         settingsTile.setChecked(Prefs.settingsTile(this));
         row("Settings tile", settingsTile, "Show the Settings tile after the apps.").setOnClickListener(v -> {

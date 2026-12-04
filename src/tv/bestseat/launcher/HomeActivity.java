@@ -261,12 +261,48 @@ public final class HomeActivity extends Activity
         }
         vpnPill.setVisibility(Prefs.showVpn(this) && vpnConnected ? View.VISIBLE : View.GONE);
         topShelf.onResume(currentTileView);
+        startDrawWatchdog();
+    }
+
+    // Draw watchdog: after returning from an HDMI input the window's ViewRoot can keep a stale
+    // display state OFF and skip every draw ("screen_off"): focus moves, nothing is painted.
+    // A fresh window has the right state, so recreate when no draw happens after a forced invalidate.
+    private static long lastDrawRecreate;
+    private boolean drawSeen;
+    private final android.view.ViewTreeObserver.OnDrawListener drawListener = () -> drawSeen = true;
+    private final Runnable drawCheck = this::checkDrawn;
+
+    private void startDrawWatchdog() {
+        View decor = getWindow().getDecorView();
+        stopDrawWatchdog();
+        drawSeen = false;
+        decor.getViewTreeObserver().addOnDrawListener(drawListener);
+        decor.invalidate();
+        handler.postDelayed(drawCheck, 1500);
+    }
+
+    private void stopDrawWatchdog() {
+        handler.removeCallbacks(drawCheck);
+        android.view.ViewTreeObserver vto = getWindow().getDecorView().getViewTreeObserver();
+        if (vto.isAlive()) vto.removeOnDrawListener(drawListener);
+    }
+
+    private void checkDrawn() {
+        boolean ok = drawSeen;
+        stopDrawWatchdog();
+        if (ok || !resumed || isFinishing() || isDestroyed()) return;
+        long now = SystemClock.uptimeMillis();
+        if (now - lastDrawRecreate < 10_000) return;
+        lastDrawRecreate = now;
+        Log.w("Launcher", "No draw after resume (stale display state), recreating Home");
+        recreate();
     }
 
     @Override
     protected void onPause() {
         super.onPause();
         resumed = false;
+        stopDrawWatchdog();
         handler.removeCallbacks(themeCheck);
         // TV Settings is a translucent panel: Home is only paused beneath it, never stopped.
         IdleWatch.start(this);

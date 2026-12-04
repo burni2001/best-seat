@@ -179,12 +179,26 @@ final class TileView extends FrameLayout {
     /** Eight-spoke spinner over a greyed Stick tile while the Stick reconnects (W130). */
     private SpokeSpinner spinner;
     private final Runnable stopSpinner = this::stopSpinner;
+    private android.animation.ValueAnimator pulse;
+    private final Runnable stopPulse = this::stopPulse;
+
+    private void stopPulse() {
+        removeCallbacks(stopPulse);
+        if (pulse == null) return;
+        pulse.cancel();
+        pulse = null;
+        if (!tile.available) setAlpha(GHOST_ALPHA);
+    }
 
     void updateAvailability() {
         // Missing USB apps: no symbol, faded and grey (user request). The content is dimmed, not the whole view,
         // so the spinner on top stays fully white.
         removeCallbacks(stopSpinner);
-        float dim = tile.available ? 1f : GHOST_ALPHA;
+        stopPulse();
+        // Setting "Spinner on USB apps" off: the whole tile pulses instead (the old look).
+        boolean pulseMode = !tile.available && !Prefs.usbSpinner(getContext());
+        setAlpha(pulseMode ? GHOST_ALPHA : 1f);
+        float dim = tile.available || pulseMode ? 1f : GHOST_ALPHA;
         for (int i = 0; i < getChildCount(); i++) {
             View child = getChildAt(i);
             if (child != spinner && child != gloss) child.setAlpha(dim);
@@ -192,7 +206,22 @@ final class TileView extends FrameLayout {
         if (getBackground() != null) getBackground().mutate().setAlpha(Math.round(255 * dim));
         setElevation(Ui.dp(getContext(), tile.available ? 2 : 0));
         long left = tile.available ? 0 : HomeActivity.ghostPulseLeft();
-        if (left > 0) {
+        if (pulseMode) {
+            if (spinner != null) {
+                spinner.setTurning(false);
+                spinner.setVisibility(GONE);
+            }
+            if (left > 0 && !Prefs.reduceMotion(getContext())) {
+                pulse = android.animation.ValueAnimator.ofFloat(GHOST_ALPHA, 0.62f);
+                pulse.setDuration(Ui.ms(900));
+                pulse.setRepeatMode(android.animation.ValueAnimator.REVERSE);
+                pulse.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+                pulse.setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator());
+                pulse.addUpdateListener(a -> setAlpha((float) a.getAnimatedValue()));
+                pulse.start();
+                postDelayed(stopPulse, left);
+            }
+        } else if (left > 0) {
             // Shortly after Home appears a missing tile shows the spinner: something is still coming.
             if (spinner == null) {
                 spinner = new SpokeSpinner(getContext());

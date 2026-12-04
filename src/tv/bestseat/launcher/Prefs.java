@@ -160,6 +160,15 @@ public final class Prefs {
         put(c, K_SAVER_LOCATION, value);
     }
 
+    /** Spoke spinner on missing USB tiles; off = whole tile pulses. */
+    static boolean usbSpinner(Context c) {
+        return getBool(c, "usb_spinner", true);
+    }
+
+    static void setUsbSpinner(Context c, boolean value) {
+        put(c, "usb_spinner", value);
+    }
+
     /** Lichtstreifen über der fokussierten Kachel/Karte. */
     static boolean shine(Context c) {
         return getBool(c, K_SHINE, true);
