@@ -81,7 +81,6 @@ Best Seat was built for our own TV, a **Philips Ambilight OLED with Google TV (A
 | **Restart** in the control center | Opens the Philips restart dialog (`org.droidtv.tvsystemui`) |
 | **Picture** in the control center | Uses the vendor picture settings intent (`android.settings.PICTURE_ACTIVITY`) |
 | **Live TV / inputs** | Uses the Philips TV app (`org.droidtv.playtv`) for channels and HDMI inputs |
-| **"USB storage missing" notice** | Closes a Philips settings screen that appears after standby when apps live on a USB stick |
 | Hidden system apps | Philips, TP Vision and MediaTek system packages are filtered out of lists |
 
 ### Companion apps (optional, not in this repository)
