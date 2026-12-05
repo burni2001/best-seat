@@ -29,6 +29,7 @@ public final class Prefs {
     private static final String K_SHINE_SHELF = "shine_shelf";
     private static final String K_SHOW_CLOCK = "show_clock";
     private static final String K_SHOW_VPN = "show_vpn";
+    private static final String K_TOP_HIDE = "top_hide_s";
     private static final String K_SMART_ON = "smart_on";
     private static final String K_SMART_KEYS = "smart_keys";
     private static final String K_TILE_HIDDEN = "tile_hidden";
@@ -103,6 +104,15 @@ public final class Prefs {
         java.util.Set<String> set = vpnApps(c);
         if (ask) set.add(pkg); else set.remove(pkg);
         sp(c).edit().putString(K_VPN_APPS, String.join(",", set)).apply();
+    }
+
+    /** Seconds without a key until the clock and infos at the top fade (0 = never), default 8. */
+    static int topHideSeconds(Context c) {
+        return Math.max(0, Math.min(30, getInt(c, K_TOP_HIDE, 8)));
+    }
+
+    static void setTopHideSeconds(Context c, int s) {
+        put(c, K_TOP_HIDE, Math.max(0, Math.min(30, s)));
     }
 
     /** Smarthome-Anzeige oben (Daten aus Smarthome TV), Standard aus. */

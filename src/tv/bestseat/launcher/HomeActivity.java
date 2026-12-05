@@ -69,7 +69,6 @@ public final class HomeActivity extends Activity
     private LinearLayout topContent;
     private final Runnable hideTopBar = this::fadeTopBar;
     /** VPN-Anzeige oben blendet nach so vielen ms ohne Taste aus (OLED: nichts steht lange still). */
-    private static final long TOP_BAR_IDLE_MS = 5_000;
     private TextView vpnPill;
     /** Smarthome-Anzeige (Daten aus Smarthome TV) links neben VPN und Uhr. */
     private TextView smartPill;
@@ -921,7 +920,8 @@ public final class HomeActivity extends Activity
         if (topContent != null && !topBarFaded) {
             if (topContent.getAlpha() < 1f) topContent.animate().alpha(1f).setDuration(Ui.ms(300)).start();
             handler.removeCallbacks(hideTopBar);
-            handler.postDelayed(hideTopBar, TOP_BAR_IDLE_MS);
+            int hideS = Prefs.topHideSeconds(this);
+            if (hideS > 0) handler.postDelayed(hideTopBar, hideS * 1000L);
         }
         handler.removeCallbacks(saverTimer);
         int minutes = Prefs.saverDelay(this);

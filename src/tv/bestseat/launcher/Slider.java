@@ -14,7 +14,7 @@ import android.view.View;
 final class Slider extends View {
 
     private static final int TRACK_DP = 120;
-    private static final int NUMBER_DP = 34;
+    private static final int NUMBER_DP = 46;
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF rect = new RectF();
@@ -23,6 +23,7 @@ final class Slider extends View {
     private final int max;
     private final boolean signed;
     private boolean focused;
+    private String zeroLabel;
 
     Slider(Context context, int value) {
         this(context, value, 0, 100, false);
@@ -51,6 +52,12 @@ final class Slider extends View {
         invalidate();
     }
 
+    /** Text shown instead of the number at the minimum (e.g. "Never"). */
+    Slider zeroLabel(String label) {
+        zeroLabel = label;
+        return this;
+    }
+
     void setFocusedLook(boolean f) {
         focused = f;
         invalidate();
@@ -74,6 +81,6 @@ final class Slider extends View {
         c.drawCircle(x, cy, d * 7, paint);
         float tx = getWidth();
         float ty = cy - (paint.descent() + paint.ascent()) / 2f;
-        c.drawText((signed && value > 0 ? "+" : "") + value, tx, ty, paint);
+        c.drawText(zeroLabel != null && value == min ? zeroLabel : (signed && value > 0 ? "+" : "") + value, tx, ty, paint);
     }
 }

@@ -658,6 +658,15 @@ public final class SettingsActivity extends Activity {
             Prefs.setShowClock(this, !Prefs.showClock(this));
             clockSwitch.setChecked(Prefs.showClock(this));
         });
+        hideSlider = new Slider(this, Prefs.topHideSeconds(this), 0, 30, false).zeroLabel("Never");
+        LinearLayout hideRow = row("Fade out after", hideSlider,
+                "Press left or right to set the seconds until the clock and infos fade. Never keeps them visible.");
+        hideRow.setTag("top_hide");
+        android.view.View.OnFocusChangeListener hf = hideRow.getOnFocusChangeListener();
+        hideRow.setOnFocusChangeListener((v, has) -> {
+            hf.onFocusChange(v, has);
+            hideSlider.setFocusedLook(has);
+        });
         // Slider: left/right in one-hour steps (dispatchKeyEvent), shifts all own clocks from TV time.
         offsetSlider = new Slider(this, Prefs.clockOffset(this), -12, 12, true);
         LinearLayout offsetRow = row("Time offset", offsetSlider,
@@ -907,6 +916,8 @@ public final class SettingsActivity extends Activity {
     private Slider opacitySlider;
     /** Slider "Time offset" on the Home Screen page, else null. */
     private Slider offsetSlider;
+    /** Slider "Fade out after" on the Home Screen page, else null. */
+    private Slider hideSlider;
     /** Hour sliders of the Appearance page (Automatic by time), else null. */
     private Slider lightFromSlider;
     private Slider darkFromSlider;
@@ -922,6 +933,14 @@ public final class SettingsActivity extends Activity {
                 opacitySlider.setValue(opacitySlider.value() + step);
                 Prefs.setGlassOpacity(this, opacitySlider.value());
                 Glass.opacity = opacitySlider.value();
+            }
+            return true;
+        }
+        if (hideSlider != null && focusedRow != null && "top_hide".equals(focusedRow.getTag())
+                && (code == android.view.KeyEvent.KEYCODE_DPAD_LEFT || code == android.view.KeyEvent.KEYCODE_DPAD_RIGHT)) {
+            if (event.getAction() == android.view.KeyEvent.ACTION_DOWN) {
+                hideSlider.setValue(hideSlider.value() + (code == android.view.KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : -1));
+                Prefs.setTopHideSeconds(this, hideSlider.value());
             }
             return true;
         }
