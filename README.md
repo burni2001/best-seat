@@ -54,6 +54,7 @@
 - Starts on the home screen **and in idle apps** (no input and nothing playing), before the TV dims the picture
 
 ### And also
+- **Smarthome indicator**: a pill next to the clock with infos from the [Smarthome TV](https://github.com/Nioet/smarthome-tv) app (power, cost, battery, lights ...); you choose which ones in Settings > Smarthome
 - **VPN prompt**: choose apps that should only open with the VPN connected
 - **Appearance**: dark, light or automatic (light during the day), five bundled fonts, reduced motion, optional blur
 - **Backup and restore** of tiles, folders and settings to the TV's Downloads folder
@@ -88,7 +89,7 @@ Best Seat was built for our own TV, a **Philips Ambilight OLED with Google TV (A
 Some control center tiles talk to small helper apps of mine. Without them the tiles simply do nothing or stay hidden:
 
 - **Ambience**: a helper app that switches Ambilight and Philips Hue Sync
-- **AirPlay receiver** and **Google TV Helper**: their settings are linked from Best Seat's settings when installed
+- **AirPlay receiver**, **Google TV Helper** and **Smarthome TV**: their settings are linked from Best Seat's settings when installed
 - **VPN**: the VPN tile and the VPN prompt open the Surfshark app
 - **Remote buttons**: a key-remapping app (for example tvQuickActions) to open the control center or screensaver with a button
 

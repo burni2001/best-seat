@@ -102,6 +102,7 @@ public final class SettingsActivity extends Activity {
     private static final String PAGE_BACKUP = "backup";
     private static final String PAGE_VPN = "vpn";
     private static final String PAGE_VPN_APPS = "vpn_apps";
+    private static final String PAGE_SMART = "smarthome";
     private static final String PAGE_PERMISSIONS = "permissions";
     private static final String PAGE_UPDATES = "updates";
     private static final String PAGE_CHANGELOG = "changelog";
@@ -151,6 +152,9 @@ public final class SettingsActivity extends Activity {
         } else if (PAGE_VPN_APPS.equals(page)) {
             title.setText("Ask for VPN");
             vpnAppsRows();
+        } else if (PAGE_SMART.equals(page)) {
+            title.setText("Smarthome");
+            smartRows();
         } else if (PAGE_PERMISSIONS.equals(page)) {
             title.setText("Permissions");
             permissionRows();
@@ -180,7 +184,7 @@ public final class SettingsActivity extends Activity {
         else if (PAGE_CONTROL.equals(page)) icon = ControlItems.SETTINGS;
         else if (PAGE_SWITCHER.equals(page) || PAGE_SWITCHER_HIDDEN.equals(page)) icon = ControlItems.APP_SWITCHER;
         else if (PAGE_BACKUP.equals(page)) icon = ControlItems.RESTART;
-        else if (PAGE_PERMISSIONS.equals(page)) icon = ControlItems.VPN;
+        else if (PAGE_PERMISSIONS.equals(page) || PAGE_SMART.equals(page)) icon = ControlItems.VPN;
         else if (PAGE_UPDATES.equals(page) || PAGE_CHANGELOG.equals(page)) icon = "update";
         else if (PAGE_VPN.equals(page) || PAGE_VPN_APPS.equals(page)) icon = ControlItems.VPN;
         else if (PAGE_CHOICE.equals(page)) icon = choiceIcon;
@@ -377,6 +381,9 @@ public final class SettingsActivity extends Activity {
         group(PAGE_CONTROL, "Control Center", "Choose and sort the tiles in the Control Center.");
         group(PAGE_SWITCHER, "App Switcher", "Change the bar of recently used apps.");
         group(PAGE_VPN, "VPN", "Show the VPN status and choose apps that ask for the VPN.");
+        if (SmarthomeSummary.installed(this)) {
+            group(PAGE_SMART, "Smarthome", "Show power, battery, lights and more from Smarthome TV next to the clock.");
+        }
         section("Look");
         group(PAGE_APPEARANCE, "Appearance", "Choose a dark or light look, or let it switch by itself.");
         choiceRow("Font", Fonts.NAMES, () -> Prefs.font(this),
@@ -548,7 +555,8 @@ public final class SettingsActivity extends Activity {
         String[][] apps = {
                 {Companions.AIRPLAY, "AirPlay", "Open the AirPlay settings."},
                 {Companions.HUESYNC, "Ambience", "Open the Ambience settings."},
-                {Companions.TVHELPER, "Best Seat Helper", "Open the Best Seat Helper settings."}};
+                {Companions.TVHELPER, "Best Seat Helper", "Open the Best Seat Helper settings."},
+                {SmarthomeSummary.PACKAGE, "Smarthome TV", "Open the Smarthome TV settings."}};
         boolean any = false;
         for (String[] app : apps) {
             Intent launch = getPackageManager().getLeanbackLaunchIntentForPackage(app[0]);
@@ -728,6 +736,44 @@ public final class SettingsActivity extends Activity {
             page = PAGE_VPN_APPS;
             build();
         });
+    }
+
+    /** Settings > Smarthome: indicator next to the clock and which infos from Smarthome TV it shows. */
+    private void smartRows() {
+        Switch on = Ui.toggle(this);
+        on.setChecked(Prefs.showSmart(this));
+        row("Smarthome indicator", on, "Show the chosen infos from Smarthome TV next to the clock.").setOnClickListener(v -> {
+            Prefs.setShowSmart(this, !Prefs.showSmart(this));
+            on.setChecked(Prefs.showSmart(this));
+        });
+        section("Show");
+        // The provider may start Smarthome TV: ask off the UI thread, then fill in the rows.
+        final String shownPage = page;
+        new Thread(() -> {
+            java.util.List<SmarthomeSummary.Item> items = SmarthomeSummary.query(this);
+            runOnUiThread(() -> {
+                if (!PAGE_SMART.equals(shownPage) || !PAGE_SMART.equals(page) || isFinishing()) return;
+                java.util.Set<String> chosen = Prefs.smartKeys(this);
+                if (items.isEmpty()) {
+                    row("Nothing yet", null, "Open Smarthome TV and set up a service (Tibber, Hue, Anker ...).")
+                            .setOnClickListener(v -> {
+                                Intent open = SmarthomeSummary.launchIntent(this);
+                                if (open != null) startActivity(open);
+                            });
+                    return;
+                }
+                for (SmarthomeSummary.Item item : items) {
+                    Switch sw = Ui.toggle(this);
+                    sw.setChecked(chosen.contains(item.key));
+                    String now = item.text.isEmpty() ? (item.alert.isEmpty() ? "No problem" : item.alert) : item.text;
+                    row(item.label, sw, "Now: " + now).setOnClickListener(v -> {
+                        boolean next = !Prefs.smartKeys(this).contains(item.key);
+                        Prefs.setSmartKey(this, item.key, next);
+                        sw.setChecked(next);
+                    });
+                }
+            });
+        }).start();
     }
 
     /** Apps, die vor dem Start bei getrenntem VPN fragen (W127). Schalter an = fragen. */
