@@ -96,7 +96,6 @@ final class SmarthomeSummary {
     /** Werte ohne eindeutige Einheit bekommen ein Stichwort. */
     private static String prefix(String key) {
         switch (key) {
-            case "lights": return "Lichter ";
             case "coffee": return "Kaffee ";
             case "humidity": return "Feuchte ";
             case "battery": return "Akku ";
