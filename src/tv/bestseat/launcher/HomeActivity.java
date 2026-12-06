@@ -69,8 +69,11 @@ public final class HomeActivity extends Activity
     private LinearLayout topContent;
     private final Runnable hideTopBar = this::fadeTopBar;
     /** VPN-Anzeige oben blendet nach so vielen ms ohne Taste aus (OLED: nichts steht lange still). */
-    private static final long TOP_BAR_IDLE_MS = 5_000;
     private TextView vpnPill;
+    /** Smarthome-Anzeige (Daten aus Smarthome TV) links neben VPN und Uhr. */
+    private TextView smartPill;
+    private android.database.ContentObserver smartObserver;
+    private boolean smartWarn;
     private StatusPill statusPill;
 
     String focusedKey;
@@ -216,6 +219,9 @@ public final class HomeActivity extends Activity
         if (!hidden && h != null && h.vpnPill != null && h.vpnPill.getTranslationX() != 0f) {
             h.vpnPill.animate().translationX(0f).setDuration(Ui.ms(200)).start();
         }
+        if (!hidden && h != null && h.smartPill != null && h.smartPill.getTranslationX() != 0f) {
+            h.smartPill.animate().translationX(0f).setDuration(Ui.ms(200)).start();
+        }
     }
 
     /**
@@ -225,9 +231,10 @@ public final class HomeActivity extends Activity
     static void shiftVpn(float px, long duration, boolean grow) {
         HomeActivity h = current == null ? null : current.get();
         if (h == null || h.vpnPill == null) return;
-        h.vpnPill.animate().translationX(px).setDuration(duration)
-                .setInterpolator(grow ? new android.view.animation.DecelerateInterpolator(2f)
-                        : new android.view.animation.AccelerateInterpolator(1.5f)).start();
+        android.view.animation.Interpolator ip = grow ? new android.view.animation.DecelerateInterpolator(2f)
+                : new android.view.animation.AccelerateInterpolator(1.5f);
+        h.vpnPill.animate().translationX(px).setDuration(duration).setInterpolator(ip).start();
+        if (h.smartPill != null) h.smartPill.animate().translationX(px).setDuration(duration).setInterpolator(ip).start();
     }
 
     @Override
@@ -260,6 +267,7 @@ public final class HomeActivity extends Activity
             reload();
         }
         vpnPill.setVisibility(Prefs.showVpn(this) && vpnConnected ? View.VISIBLE : View.GONE);
+        startSmartWatch();
         topShelf.onResume(currentTileView);
         startDrawWatchdog();
     }
@@ -303,6 +311,7 @@ public final class HomeActivity extends Activity
         super.onPause();
         resumed = false;
         stopDrawWatchdog();
+        stopSmartWatch();
         handler.removeCallbacks(themeCheck);
         // TV Settings is a translucent panel: Home is only paused beneath it, never stopped.
         IdleWatch.start(this);
@@ -557,6 +566,14 @@ public final class HomeActivity extends Activity
         LinearLayout.LayoutParams vp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT);
         vp.rightMargin = Ui.dp(this, 10);
+        smartPill = Ui.text(this, "", 13, Ui.TEXT, true);
+        smartPill.setPadding(Ui.dp(this, 12), Ui.dp(this, 3), Ui.dp(this, 12), Ui.dp(this, 3));
+        smartPill.setVisibility(View.GONE);
+        styleSmartPill(false);
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        sp.rightMargin = Ui.dp(this, 10);
+        topContent.addView(smartPill, sp);
         topContent.addView(vpnPill, vp);
         statusPill = new StatusPill(this, false);
         topContent.addView(statusPill, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -903,7 +920,8 @@ public final class HomeActivity extends Activity
         if (topContent != null && !topBarFaded) {
             if (topContent.getAlpha() < 1f) topContent.animate().alpha(1f).setDuration(Ui.ms(300)).start();
             handler.removeCallbacks(hideTopBar);
-            handler.postDelayed(hideTopBar, TOP_BAR_IDLE_MS);
+            int hideS = Prefs.topHideSeconds(this);
+            if (hideS > 0) handler.postDelayed(hideTopBar, hideS * 1000L);
         }
         handler.removeCallbacks(saverTimer);
         int minutes = Prefs.saverDelay(this);
@@ -1326,6 +1344,58 @@ public final class HomeActivity extends Activity
     }
 
     private boolean vpnConnected;
+
+    private void styleSmartPill(boolean warn) {
+        smartWarn = warn;
+        smartPill.setTextColor(Ui.TEXT);
+        smartPill.setBackground(Ui.rounded(warn ? Color.argb(170, 200, 120, 20)
+                : Ui.light ? Color.argb(150, 255, 255, 255) : Color.argb(110, 0, 0, 0), Ui.dp(this, 14)));
+    }
+
+    /** Smarthome-Pille: Daten von Smarthome TV holen (nicht im UI-Thread) und anzeigen, solange die Startseite offen ist. */
+    private void refreshSmart() {
+        if (!Prefs.showSmart(this) || !SmarthomeSummary.installed(this)) {
+            smartPill.setVisibility(View.GONE);
+            return;
+        }
+        final java.util.Set<String> chosen = Prefs.smartKeys(this);
+        if (chosen.isEmpty()) {
+            smartPill.setVisibility(View.GONE);
+            return;
+        }
+        try {
+            worker.execute(() -> {
+                java.util.List<SmarthomeSummary.Item> items = SmarthomeSummary.query(this);
+                final String text = SmarthomeSummary.pillText(items, chosen);
+                final boolean warn = SmarthomeSummary.hasAlert(items, chosen);
+                handler.post(() -> {
+                    if (isDestroyed() || !Prefs.showSmart(this)) return;
+                    if (text.isEmpty()) {
+                        smartPill.setVisibility(View.GONE);
+                        return;
+                    }
+                    if (warn != smartWarn) styleSmartPill(warn);
+                    smartPill.setText(text);
+                    smartPill.setVisibility(View.VISIBLE);
+                });
+            });
+        } catch (java.util.concurrent.RejectedExecutionException ignored) {
+        }
+    }
+
+    private void startSmartWatch() {
+        refreshSmart();
+        if (smartObserver == null && Prefs.showSmart(this) && SmarthomeSummary.installed(this)) {
+            smartObserver = SmarthomeSummary.register(this, handler, this::refreshSmart);
+        }
+    }
+
+    private void stopSmartWatch() {
+        if (smartObserver != null) {
+            SmarthomeSummary.unregister(this, smartObserver);
+            smartObserver = null;
+        }
+    }
 
     @Override
     public void onVpnChanged(boolean connected) {

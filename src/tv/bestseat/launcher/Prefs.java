@@ -29,6 +29,9 @@ public final class Prefs {
     private static final String K_SHINE_SHELF = "shine_shelf";
     private static final String K_SHOW_CLOCK = "show_clock";
     private static final String K_SHOW_VPN = "show_vpn";
+    private static final String K_TOP_HIDE = "top_hide_s";
+    private static final String K_SMART_ON = "smart_on";
+    private static final String K_SMART_KEYS = "smart_keys";
     private static final String K_TILE_HIDDEN = "tile_hidden";
     private static final String K_TILE_SETTINGS = "tile_settings";
     private static final String K_CC_ORDER = "cc_order";
@@ -101,6 +104,39 @@ public final class Prefs {
         java.util.Set<String> set = vpnApps(c);
         if (ask) set.add(pkg); else set.remove(pkg);
         sp(c).edit().putString(K_VPN_APPS, String.join(",", set)).apply();
+    }
+
+    /** Seconds without a key until the clock and infos at the top fade (0 = never), default 8. */
+    static int topHideSeconds(Context c) {
+        return Math.max(0, Math.min(30, getInt(c, K_TOP_HIDE, 8)));
+    }
+
+    static void setTopHideSeconds(Context c, int s) {
+        put(c, K_TOP_HIDE, Math.max(0, Math.min(30, s)));
+    }
+
+    /** Smarthome-Anzeige oben (Daten aus Smarthome TV), Standard aus. */
+    static boolean showSmart(Context c) {
+        return getBool(c, K_SMART_ON, false);
+    }
+
+    static void setShowSmart(Context c, boolean value) {
+        put(c, K_SMART_ON, value);
+    }
+
+    /** Schlüssel der Infos, die in der Smarthome-Pille erscheinen. */
+    static java.util.Set<String> smartKeys(Context c) {
+        java.util.Set<String> out = new java.util.LinkedHashSet<>();
+        for (String k : sp(c).getString(K_SMART_KEYS, "").split(",")) {
+            if (!k.isEmpty()) out.add(k);
+        }
+        return out;
+    }
+
+    static void setSmartKey(Context c, String key, boolean on) {
+        java.util.Set<String> set = smartKeys(c);
+        if (on) set.add(key); else set.remove(key);
+        sp(c).edit().putString(K_SMART_KEYS, String.join(",", set)).apply();
     }
 
     static boolean showVpn(Context c) {
