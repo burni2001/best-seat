@@ -27,9 +27,9 @@ public final class AdbAccess {
             String result;
             try {
                 String out = AdbClient.shell(activity.getApplicationContext(), "echo ok", 60000);
-                result = out != null && out.contains("ok") ? "adb access is ready" : "adb gave no answer";
+                result = out != null && out.contains("ok") ? "adb access is ready" : "adb gave no answer. If the prompt does not show up, please restart the TV.";
             } catch (Exception e) {
-                result = "adb access failed: " + e.getMessage();
+                result = "adb access failed: " + e.getMessage() + ". If the prompt does not show up, please restart the TV.";
             }
             final String message = result;
             activity.runOnUiThread(() -> Toast.makeText(activity, message, Toast.LENGTH_LONG).show());
