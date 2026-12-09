@@ -169,12 +169,6 @@ final class UpdateChecker {
         return new File(dir, "update.apk");
     }
 
-    /** Removes a downloaded update file, e.g. after the update was installed. */
-    static void cleanUp(Context c) {
-        File f = apkFile(c);
-        if (f.exists() && !f.delete()) Log.w(TAG, "could not delete " + f);
-    }
-
     /**
      * Downloads the newest release, checks it and installs it. progress runs on the main thread, done too with
      * the result of the download and check; the install itself replaces the app and ends this process.

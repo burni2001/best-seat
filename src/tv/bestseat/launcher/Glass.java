@@ -130,8 +130,7 @@ final class Glass {
         if (body) {
             // Glanz oben: schwach, damit die Fläche gewölbt wirkt.
             int sheenTop = Color.argb(Math.round((light ? 70 : 38) * s), Color.red(tint), Color.green(tint), Color.blue(tint));
-            SHEEN.setShader(new LinearGradient(0, r.top, 0, r.top + r.height() * 0.45f,
-                    sheenTop, Color.TRANSPARENT, Shader.TileMode.CLAMP));
+            SHEEN.setShader(sheen(r.top, r.height() * 0.45f, sheenTop));
             c.drawRect(r, SHEEN);
         }
         // Weicher Saum nach innen, nur wo das Licht einfällt: mehrere Striche, außen schmal und hell,
@@ -161,14 +160,33 @@ final class Glass {
      * halb so hell entlang der unteren, an den Seiten und in den Ecken fast durchsichtig.
      */
     private static SweepGradient lightSweep(float cx, float cy, int alpha, int rgb) {
+        int key = alpha << 24 | (rgb & 0xFFFFFF);
+        // Tiles of one size share centre and colours, so the shaders repeat from frame to frame: reuse them.
+        GradientKey k = SWEEPS.get(key);
+        if (k != null && k.a == cx && k.b == cy) return (SweepGradient) k.shader;
         int r = Color.red(rgb), g = Color.green(rgb), b = Color.blue(rgb);
         int lo = Color.argb(Math.round(alpha * 0.05f), r, g, b);
         int bottom = Color.argb(Math.round(alpha * 0.45f), r, g, b);
         int top = Color.argb(alpha, r, g, b);
-        return new SweepGradient(cx, cy,
+        SweepGradient s = new SweepGradient(cx, cy,
                 new int[] {lo, lo, bottom, bottom, lo, lo, top, top, lo, lo},
                 new float[] {0f, 0.07f, 0.16f, 0.34f, 0.43f, 0.57f, 0.66f, 0.84f, 0.93f, 1f});
+        if (SWEEPS.size() > 48) SWEEPS.clear();
+        SWEEPS.put(key, new GradientKey(cx, cy, s));
+        return s;
     }
+
+    private static LinearGradient sheen(float top, float height, int color) {
+        GradientKey k = SHEENS.get(color);
+        if (k != null && k.a == top && k.b == height) return (LinearGradient) k.shader;
+        LinearGradient s = new LinearGradient(0, top, 0, top + height, color, Color.TRANSPARENT, Shader.TileMode.CLAMP);
+        if (SHEENS.size() > 16) SHEENS.clear();
+        SHEENS.put(color, new GradientKey(top, height, s));
+        return s;
+    }
+
+    private static final java.util.HashMap<Integer, GradientKey> SWEEPS = new java.util.HashMap<>();
+    private static final java.util.HashMap<Integer, GradientKey> SHEENS = new java.util.HashMap<>();
 
     /** Abgerundete Fläche (wie Ui.rounded), bei Glass mit Glanz und Lichtrand. */
     /** Regler „Glass opacity“ (0..100). Standard 40 = bisheriges Aussehen. */
@@ -378,6 +396,18 @@ final class Glass {
                 image.setShader(null);
                 return false;
             }
+        }
+    }
+
+    /** Cached shader with the two geometry values it was built for (UI thread only). */
+    private static final class GradientKey {
+        final float a, b;
+        final Shader shader;
+
+        GradientKey(float a, float b, Shader shader) {
+            this.a = a;
+            this.b = b;
+            this.shader = shader;
         }
     }
 }
