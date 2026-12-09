@@ -111,7 +111,15 @@ final class Images {
             con.setReadTimeout(10000);
             con.setInstanceFollowRedirects(true);
             try {
-                if (con.getResponseCode() / 100 != 2) return null;
+                if (con.getResponseCode() / 100 != 2) {
+                    Log.w(TAG, "image http " + con.getResponseCode() + ": " + uri);
+                    // Jellyfin clients announce a Thumb that items without one answer with 404.
+                    if (uri.contains("/Images/Thumb")) {
+                        byte[] alt = fetch(context, uri.replace("/Images/Thumb", "/Images/Backdrop"));
+                        return alt != null ? alt : fetch(context, uri.replace("/Images/Thumb", "/Images/Primary"));
+                    }
+                    return null;
+                }
                 data = readAll(con.getInputStream());
             } finally {
                 con.disconnect();

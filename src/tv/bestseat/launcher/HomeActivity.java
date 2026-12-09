@@ -269,7 +269,7 @@ public final class HomeActivity extends Activity
         vpnPill.setVisibility(Prefs.showVpn(this) && vpnConnected ? View.VISIBLE : View.GONE);
         startSmartWatch();
         topShelf.onResume(currentTileView);
-        startDrawWatchdog();
+        startDrawWatchdog(1500);
     }
 
     // Draw watchdog: after returning from an HDMI input the window's ViewRoot can keep a stale
@@ -277,19 +277,22 @@ public final class HomeActivity extends Activity
     // A fresh window has the right state, so recreate when no draw happens after a forced invalidate.
     private static long lastDrawRecreate;
     private boolean drawSeen;
+    private boolean drawCheckPending;
     private final android.view.ViewTreeObserver.OnDrawListener drawListener = () -> drawSeen = true;
     private final Runnable drawCheck = this::checkDrawn;
 
-    private void startDrawWatchdog() {
+    private void startDrawWatchdog(long delayMs) {
         View decor = getWindow().getDecorView();
         stopDrawWatchdog();
         drawSeen = false;
+        drawCheckPending = true;
         decor.getViewTreeObserver().addOnDrawListener(drawListener);
         decor.invalidate();
-        handler.postDelayed(drawCheck, 1500);
+        handler.postDelayed(drawCheck, delayMs);
     }
 
     private void stopDrawWatchdog() {
+        drawCheckPending = false;
         handler.removeCallbacks(drawCheck);
         android.view.ViewTreeObserver vto = getWindow().getDecorView().getViewTreeObserver();
         if (vto.isAlive()) vto.removeOnDrawListener(drawListener);
@@ -956,6 +959,8 @@ public final class HomeActivity extends Activity
     public boolean dispatchKeyEvent(KeyEvent event) {
         noteInput();
         int code = event.getKeyCode();
+        // The display state can also go stale after the resume check; a key press is when it shows.
+        if (event.getAction() == KeyEvent.ACTION_DOWN && resumed && !drawCheckPending) startDrawWatchdog(700);
         if (event.getAction() == KeyEvent.ACTION_DOWN) {
             switch (code) {
                 case KeyEvent.KEYCODE_DPAD_LEFT: lastDx = -1; lastDy = 0; break;

@@ -2,6 +2,8 @@
 <!-- Die Aerial-Videos liegen auf sylvan.apple.com; dessen Zertifikat endet bei „Apple Root CA“,
      das Android nicht kennt. Nur für diese Domain zusätzlich dieser Wurzel vertrauen. -->
 <network-security-config>
+    <!-- Shelf artwork of LAN apps (e.g. Jellyfin clients) is served over plain http by IP. -->
+    <base-config cleartextTrafficPermitted="true" />
     <domain-config>
         <domain includeSubdomains="false">sylvan.apple.com</domain>
         <trust-anchors>
