@@ -238,6 +238,13 @@ final class ControlIcons {
                     c.drawCircle(16.5f, 7.75f, 2.1f, fill);
                     c.drawCircle(7.5f, 16.25f, 2.1f, fill);
                     break;
+                case ControlItems.SMARTHOME: // house
+                    c.drawLine(4, 11, 12, 4, stroke);
+                    c.drawLine(12, 4, 20, 11, stroke);
+                    c.drawLine(6.5f, 10, 6.5f, 19.5f, stroke);
+                    c.drawLine(17.5f, 10, 17.5f, 19.5f, stroke);
+                    c.drawLine(6.5f, 19.5f, 17.5f, 19.5f, stroke);
+                    break;
                 case ControlItems.SETTINGS: // Zahnrad (TV-Einstellungen)
                     gear(c);
                     break;

@@ -301,14 +301,25 @@ public final class Prefs {
 
     static java.util.Set<String> controlHidden(Context c) {
         java.util.Set<String> out = new java.util.HashSet<>();
+        java.util.Set<String> shown = new java.util.HashSet<>();
         for (String id : ccGet(c, K_CC_HIDDEN).split(",")) {
-            if (!id.isEmpty()) out.add(id);
+            if (id.isEmpty()) continue;
+            if (id.startsWith("+")) shown.add(id.substring(1));
+            else out.add(id);
+        }
+        // Optional tiles stay hidden until the user has switched them on ("+id" marker).
+        for (String id : ControlItems.OFF_BY_DEFAULT) {
+            if (!shown.contains(id)) out.add(id);
         }
         return out;
     }
 
     static void setControlHidden(Context c, java.util.Set<String> hidden) {
-        sp(c).edit().putString(ccKey(c, K_CC_HIDDEN), String.join(",", hidden)).apply();
+        java.util.List<String> parts = new java.util.ArrayList<>(hidden);
+        for (String id : ControlItems.OFF_BY_DEFAULT) {
+            if (!hidden.contains(id)) parts.add("+" + id);
+        }
+        sp(c).edit().putString(ccKey(c, K_CC_HIDDEN), String.join(",", parts)).apply();
     }
 
     /** Kontrollzentrum je Profil (W): p0 behält die alten Schlüssel, andere Profile hängen ihre id an. */
