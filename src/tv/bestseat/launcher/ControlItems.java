@@ -15,9 +15,13 @@ final class ControlItems {
     static final String RESTART = "restart";
     static final String ALL_APPS = "allapps";
     static final String QUICK = "quicksettings"; // TCL only
+    static final String SMARTHOME = "smarthome"; // optional: opens Smarthome TV, off until switched on in Settings
 
     static final String[] IDS = {SCREENSAVER, AMBILIGHT, HUE_SYNC, INPUTS, PICTURE, SOUND, APP_SWITCHER, VPN,
-            SETTINGS, HOME, RESTART, ALL_APPS, QUICK};
+            SETTINGS, HOME, RESTART, ALL_APPS, QUICK, SMARTHOME};
+
+    /** Tiles that stay hidden until the user switches them on. */
+    static final String[] OFF_BY_DEFAULT = {SMARTHOME};
 
     private ControlItems() {
     }
@@ -37,6 +41,7 @@ final class ControlItems {
             case RESTART: return "Restart";
             case ALL_APPS: return "All Apps";
             case QUICK: return "Quick Settings";
+            case SMARTHOME: return "Smarthome TV";
             default: return id;
         }
     }
@@ -54,6 +59,8 @@ final class ControlItems {
                 return installed(c, Companions.HUESYNC);
             case QUICK:
                 return tclMenu(c);
+            case SMARTHOME:
+                return installed(c, SmarthomeSummary.PACKAGE);
             default:
                 return true;
         }

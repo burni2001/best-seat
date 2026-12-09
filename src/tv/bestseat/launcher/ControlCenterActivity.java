@@ -767,6 +767,11 @@ public final class ControlCenterActivity extends Activity {
                 // Neustart-Dialog von Philips (exportiert, fragt selbst nach), W24.
                 return cells.cell("Restart", "Restart the TV", () -> launch(new Intent("org.droidtv.intent.action.CONFIRM_REBOOT")
                         .setComponent(new ComponentName("org.droidtv.tvsystemui", "org.droidtv.tvsystemui.RCRebootActivity"))));
+            case ControlItems.SMARTHOME:
+                return cells.cell("Smarthome TV", "Open the app", () -> {
+                    Intent open = SmarthomeSummary.launchIntent(this);
+                    if (open != null) launch(open);
+                });
             case ControlItems.SETTINGS:
                 return cells.cell("TV Settings", "Android settings", () -> launch(PictureSettingsActivity.fresh(new Intent("android.settings.SETTINGS"))));
             default:
