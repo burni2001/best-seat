@@ -20,6 +20,9 @@ final class SmarthomeSummary {
 
     static final String PACKAGE = "de.oettlin.smarthometv";
     static final Uri URI = Uri.parse("content://de.oettlin.smarthometv.summary/status");
+    /** Bild-in-Bild des 3D-Druckers: Zustand (Spalten on, mode, available) und Schalter (Broadcast, Extra "on"). */
+    static final Uri PIP_URI = Uri.parse("content://de.oettlin.smarthometv.summary/pip");
+    static final String TOGGLE_PIP = "de.oettlin.smarthometv.action.TOGGLE_PIP";
 
     static final class Item {
         final String key, label, text, alert;
@@ -49,6 +52,23 @@ final class SmarthomeSummary {
         Intent i = c.getPackageManager().getLeanbackLaunchIntentForPackage(PACKAGE);
         if (i == null) i = c.getPackageManager().getLaunchIntentForPackage(PACKAGE);
         return i == null ? null : i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+    }
+
+    /** Drucker-Bild-in-Bild umschalten; Smarthome TV meldet das Ergebnis selbst mit einer kurzen Einblendung. */
+    static void togglePip(Context c) {
+        c.sendBroadcast(new Intent(TOGGLE_PIP).setPackage(PACKAGE));
+    }
+
+    /** Ist das Drucker-Bild-in-Bild an? null: unbekannt (ältere Smarthome TV). Blockiert: nicht im UI-Thread. */
+    static Boolean pipOn(Context c) {
+        if (!installed(c)) return null;
+        try (Cursor cur = c.getContentResolver().query(PIP_URI, null, null, null, null)) {
+            if (cur == null || !cur.moveToFirst()) return null;
+            int on = cur.getColumnIndex("on");
+            return on < 0 ? null : cur.getInt(on) == 1;
+        } catch (RuntimeException e) {
+            return null;
+        }
     }
 
     /** Alle Infos, die Smarthome TV gerade liefert. Blockiert: nicht im UI-Thread aufrufen. */
