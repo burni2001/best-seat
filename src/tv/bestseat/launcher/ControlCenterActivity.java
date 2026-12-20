@@ -595,6 +595,7 @@ public final class ControlCenterActivity extends Activity {
         if (first != null) first.requestFocus();
         cells.setActive(ControlItems.VPN, vpn);
         queryHueState(0);
+        queryPipState(0);
     }
 
     // ---------------------------------------------------------------- Zustand (blaues Symbol)
@@ -613,6 +614,29 @@ public final class ControlCenterActivity extends Activity {
         cells.setActive(id, !cells.isActive(id));
         queryHueState(ControlItems.AMBILIGHT.equals(id) ? 2500 : 700);
         queryHueState(5000);
+    }
+
+    /** Drucker-Bild-in-Bild in Smarthome TV schalten; die Leiste bleibt offen. */
+    private void togglePrinterPip() {
+        try {
+            SmarthomeSummary.togglePip(this);
+        } catch (RuntimeException e) {
+            Toast.makeText(this, "Smarthome TV not available", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        cells.setActive(ControlItems.PRINTER_PIP, !cells.isActive(ControlItems.PRINTER_PIP));
+        queryPipState(800);
+    }
+
+    /** Zustand des Drucker-Bild-in-Bilds bei Smarthome TV nachfragen (Provider, im Hintergrund). */
+    private void queryPipState(long delayMs) {
+        if (!cells.has(ControlItems.PRINTER_PIP)) return;
+        handler.postDelayed(() -> new Thread(() -> {
+            Boolean on = SmarthomeSummary.pipOn(getApplicationContext());
+            if (on != null) handler.post(() -> {
+                if (!isFinishing()) cells.setActive(ControlItems.PRINTER_PIP, on);
+            });
+        }).start(), delayMs);
     }
 
     /** Zustand von Hue Sync und Ambilight bei der App Ambience abfragen (ab Hue Sync 1.9.7). */
@@ -772,6 +796,9 @@ public final class ControlCenterActivity extends Activity {
                     Intent open = SmarthomeSummary.launchIntent(this);
                     if (open != null) launch(open);
                 });
+            case ControlItems.PRINTER_PIP:
+                // Drucker-Bild-in-Bild von Smarthome TV: blau, wenn an (wie Ambilight)
+                return cells.cell("Printer PiP", "On / off", this::togglePrinterPip);
             case ControlItems.SETTINGS:
                 return cells.cell("TV Settings", "Android settings", () -> launch(PictureSettingsActivity.fresh(new Intent("android.settings.SETTINGS"))));
             default:
