@@ -245,6 +245,10 @@ final class ControlIcons {
                     c.drawLine(17.5f, 10, 17.5f, 19.5f, stroke);
                     c.drawLine(6.5f, 19.5f, 17.5f, 19.5f, stroke);
                     break;
+                case ControlItems.PRINTER_PIP: // Bild-in-Bild: Rahmen mit kleinem gefülltem Bild unten rechts
+                    c.drawRoundRect(new RectF(3.5f, 5, 20.5f, 19), 2.5f, 2.5f, stroke);
+                    c.drawRoundRect(new RectF(11.5f, 11.5f, 18, 16.5f), 1.2f, 1.2f, fill);
+                    break;
                 case ControlItems.SETTINGS: // Zahnrad (TV-Einstellungen)
                     gear(c);
                     break;
