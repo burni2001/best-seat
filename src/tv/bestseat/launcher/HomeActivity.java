@@ -1011,14 +1011,24 @@ public final class HomeActivity extends Activity
             }
             return true;
         }
-        // Pfeil rechts auf der letzten Kachel einer Reihe: Kontrollzentrum statt Sprung in die
-        // nächste Reihe (Wunsch des Nutzers; die Fernbedienung hat keine Menü-Taste).
-        if (code == KeyEvent.KEYCODE_DPAD_RIGHT) {
+        // Pfeil rechts auf der letzten Kachel einer Reihe / links auf der ersten: je nach Einstellung
+        // „End of row behavior“ stehen bleiben oder an den Anfang der nächsten bzw. ans Ende der vorigen Reihe.
+        // Das Kontrollzentrum öffnet sich hier nicht mehr (Wunsch des Nutzers).
+        if (code == KeyEvent.KEYCODE_DPAD_RIGHT || code == KeyEvent.KEYCODE_DPAD_LEFT) {
+            boolean right = code == KeyEvent.KEYCODE_DPAD_RIGHT;
             int columns = Prefs.columns(this);
             for (int i = 0; i < tileViews.size(); i++) {
                 if (!tileViews.get(i).hasFocus()) continue;
-                if (i % columns == columns - 1 || i == tileViews.size() - 1) {
-                    if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) openControlCenter(null);
+                boolean atEnd = right ? (i % columns == columns - 1 || i == tileViews.size() - 1) : i % columns == 0;
+                if (atEnd) {
+                    int target = right ? i + 1 : i - 1;
+                    if (event.getAction() == KeyEvent.ACTION_DOWN && Prefs.rowEnd(this) == Prefs.ROW_END_WRAP
+                            && target >= 0 && target < tileViews.size()) {
+                        lastDx = 0;
+                        lastDy = right ? 1 : -1;
+                        topShelf.takeRememberedCard();
+                        tileViews.get(target).requestFocus();
+                    }
                     return true;
                 }
                 break;
@@ -1037,20 +1047,15 @@ public final class HomeActivity extends Activity
                 return true;
             }
         }
-        // Pfeil hoch in der obersten App-Reihe, wenn der Top Shelf keine Karten hat: Kontrollzentrum (B15).
+        // Pfeil hoch ganz oben (oberste App-Reihe ohne Karten oder auf einer Top-Shelf-Karte): bleibt stehen.
+        // Das Kontrollzentrum öffnet sich dort nicht mehr (Wunsch des Nutzers); es bleibt über Menü/Home erreichbar.
         if (code == KeyEvent.KEYCODE_DPAD_UP && !topShelf.cardsShown()) {
             int columns = Prefs.columns(this);
             for (int i = 0; i < tileViews.size() && i < columns; i++) {
-                if (!tileViews.get(i).hasFocus()) continue;
-                if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) openControlCenter(null);
-                return true;
+                if (tileViews.get(i).hasFocus()) return true;
             }
         }
-        // Pfeil hoch auf einer Top-Shelf-Karte: Kontrollzentrum (Wunsch des Nutzers, wie die Statuspille bei tvOS).
-        if (code == KeyEvent.KEYCODE_DPAD_UP && topShelf.cardsFocused()) {
-            if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) openControlCenter(null);
-            return true;
-        }
+        if (code == KeyEvent.KEYCODE_DPAD_UP && topShelf.cardsFocused()) return true;
         // Pfeil runter in eine kürzere letzte Reihe: auf deren letzte Kachel statt ins Leere.
         if (code == KeyEvent.KEYCODE_DPAD_DOWN && event.getAction() == KeyEvent.ACTION_DOWN) {
             int columns = Prefs.columns(this);
