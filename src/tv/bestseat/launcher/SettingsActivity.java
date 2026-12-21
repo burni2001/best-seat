@@ -589,6 +589,8 @@ public final class SettingsActivity extends Activity {
             for (int i = 0; i < Prefs.COLUMN_CHOICES.length; i++) if (Prefs.COLUMN_CHOICES[i] == current) return i;
             return 0;
         }, i -> Prefs.setColumns(this, Prefs.COLUMN_CHOICES[i]), "Choose how many tiles fit in one row.", "columns");
+        choiceRow("End of row behavior", Prefs.ROW_END_NAMES, () -> Prefs.rowEnd(this), i -> Prefs.setRowEnd(this, i),
+                "Choose what right on the last tile or left on the first tile of a row does.", "row_end");
 
         Switch fav = Ui.toggle(this);
         fav.setChecked(Prefs.favorites(this));

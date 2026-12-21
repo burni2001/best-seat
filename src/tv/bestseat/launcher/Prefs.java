@@ -15,6 +15,7 @@ public final class Prefs {
     private static final String K_BLUR_ALL = "blur_all";
     private static final String K_CLOCK_OFFSET = "clock_offset";
     private static final String K_COLUMNS = "columns";
+    private static final String K_ROW_END = "row_end";
     private static final String K_FAVORITES = "favorites";
     private static final String K_FONT = "font";
     private static final String K_NON_TV_APPS = "non_tv_apps";
@@ -79,6 +80,19 @@ public final class Prefs {
 
     static void setColumns(Context c, int value) {
         put(c, K_COLUMNS, value);
+    }
+
+    static final int ROW_END_NOTHING = 0;
+    static final int ROW_END_WRAP = 1;
+    static final String[] ROW_END_NAMES = {"Do nothing", "Next/previous row"};
+
+    /** Right on the last tile of a row / left on the first: stay, or wrap into the next/previous row (default). */
+    static int rowEnd(Context c) {
+        return getInt(c, K_ROW_END, ROW_END_WRAP) == ROW_END_NOTHING ? ROW_END_NOTHING : ROW_END_WRAP;
+    }
+
+    static void setRowEnd(Context c, int value) {
+        put(c, K_ROW_END, value);
     }
 
     static boolean nonTvApps(Context c) {

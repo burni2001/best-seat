@@ -1011,17 +1011,23 @@ public final class HomeActivity extends Activity
             }
             return true;
         }
-        // Pfeil rechts auf der letzten Kachel einer Reihe: an den Anfang der nächsten Reihe (Wunsch des Nutzers,
-        // früher öffnete das das Kontrollzentrum). Auf der allerletzten Kachel passiert nichts.
-        if (code == KeyEvent.KEYCODE_DPAD_RIGHT) {
+        // Pfeil rechts auf der letzten Kachel einer Reihe / links auf der ersten: je nach Einstellung
+        // „End of row behavior“ stehen bleiben oder an den Anfang der nächsten bzw. ans Ende der vorigen Reihe.
+        // Das Kontrollzentrum öffnet sich hier nicht mehr (Wunsch des Nutzers).
+        if (code == KeyEvent.KEYCODE_DPAD_RIGHT || code == KeyEvent.KEYCODE_DPAD_LEFT) {
+            boolean right = code == KeyEvent.KEYCODE_DPAD_RIGHT;
             int columns = Prefs.columns(this);
             for (int i = 0; i < tileViews.size(); i++) {
                 if (!tileViews.get(i).hasFocus()) continue;
-                if (i % columns == columns - 1 || i == tileViews.size() - 1) {
-                    if (event.getAction() == KeyEvent.ACTION_DOWN && i + 1 < tileViews.size()) {
+                boolean atEnd = right ? (i % columns == columns - 1 || i == tileViews.size() - 1) : i % columns == 0;
+                if (atEnd) {
+                    int target = right ? i + 1 : i - 1;
+                    if (event.getAction() == KeyEvent.ACTION_DOWN && Prefs.rowEnd(this) == Prefs.ROW_END_WRAP
+                            && target >= 0 && target < tileViews.size()) {
                         lastDx = 0;
-                        lastDy = 1;
-                        tileViews.get(i + 1).requestFocus();
+                        lastDy = right ? 1 : -1;
+                        topShelf.takeRememberedCard();
+                        tileViews.get(target).requestFocus();
                     }
                     return true;
                 }
