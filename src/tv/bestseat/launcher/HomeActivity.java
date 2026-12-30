@@ -274,17 +274,22 @@ public final class HomeActivity extends Activity
 
     // Draw watchdog: after returning from an HDMI input the window's ViewRoot can keep a stale
     // display state OFF and skip every draw ("screen_off"): focus moves, nothing is painted.
-    // A fresh window has the right state, so recreate when no draw happens after a forced invalidate.
+    // A fresh window has the right state, so restart Home when no draw happens after a forced invalidate.
+    // The first draw after the window becomes visible is forced by WindowManager (reportNextDraw) and
+    // bypasses the screen_off check, so it proves nothing: invalidate again and require a second draw.
     private static long lastDrawRecreate;
-    private boolean drawSeen;
+    private int drawCount;
     private boolean drawCheckPending;
-    private final android.view.ViewTreeObserver.OnDrawListener drawListener = () -> drawSeen = true;
+    private final Runnable drawAgain = () -> getWindow().getDecorView().invalidate();
+    private final android.view.ViewTreeObserver.OnDrawListener drawListener = () -> {
+        if (++drawCount == 1) handler.post(drawAgain);
+    };
     private final Runnable drawCheck = this::checkDrawn;
 
     private void startDrawWatchdog(long delayMs) {
         View decor = getWindow().getDecorView();
         stopDrawWatchdog();
-        drawSeen = false;
+        drawCount = 0;
         drawCheckPending = true;
         decor.getViewTreeObserver().addOnDrawListener(drawListener);
         decor.invalidate();
@@ -294,19 +299,26 @@ public final class HomeActivity extends Activity
     private void stopDrawWatchdog() {
         drawCheckPending = false;
         handler.removeCallbacks(drawCheck);
+        handler.removeCallbacks(drawAgain);
         android.view.ViewTreeObserver vto = getWindow().getDecorView().getViewTreeObserver();
         if (vto.isAlive()) vto.removeOnDrawListener(drawListener);
     }
 
     private void checkDrawn() {
-        boolean ok = drawSeen;
+        boolean ok = drawCount >= 2;
         stopDrawWatchdog();
         if (ok || !resumed || isFinishing() || isDestroyed()) return;
         long now = SystemClock.uptimeMillis();
         if (now - lastDrawRecreate < 10_000) return;
         lastDrawRecreate = now;
-        Log.w("Launcher", "No draw after resume (stale display state), recreating Home");
-        recreate();
+        android.view.Display display = getWindow().getDecorView().getDisplay();
+        Log.w("Launcher", "No draw after resume (stale display state, display state "
+                + (display != null ? display.getState() : -1) + "), restarting Home in a new window");
+        // recreate() keeps the window and its ViewRoot (and with it the stale display state):
+        // only a new activity instance gets a new window.
+        startActivity(new Intent(this, HomeActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+        overridePendingTransition(0, 0);
     }
 
     @Override

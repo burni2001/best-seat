@@ -1,6 +1,6 @@
 #!/bin/bash
 # Baut Best Seat (eigener Launcher, Paket tv.bestseat.launcher) ohne Gradle direkt mit den Android Build-Tools.
-# Ergebnis: build/launcher.apk
+# Ergebnis: ~/tmp-build/launcher/launcher.apk
 set -euo pipefail
 
 DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -9,7 +9,8 @@ export PATH="$JAVA_HOME/bin:$PATH"
 SDK=/opt/homebrew/share/android-commandlinetools
 BT="$SDK/build-tools/34.0.0"
 ANDROID_JAR="$SDK/platforms/android-34/android.jar"
-OUT="$DIR/build"
+# Build output lives outside OneDrive (sync trouble); override the root with BUILD_ROOT.
+OUT="${BUILD_ROOT:-$HOME/tmp-build}/launcher"
 KEYSTORE="$DIR/debug.keystore"
 
 rm -rf "$OUT"
@@ -28,7 +29,7 @@ fi
 
 "$BT/aapt2" link --manifest "$DIR/AndroidManifest.xml" -I "$ANDROID_JAR" "$OUT/res.zip" -A "$DIR/assets" \
   --min-sdk-version 26 --target-sdk-version 34 \
-  --version-code 278 --version-name 0.29.10 \
+  --version-code 280 --version-name 0.29.12 \
   -o "$OUT/unsigned.apk"
 
 # Paketnamen der eigenen Begleit-Apps (Hue Sync, Helper, VPN-Status ...) stehen nur lokal in

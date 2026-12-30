@@ -25,7 +25,8 @@ final class PageScrollView extends ScrollView {
 
     /**
      * Weich zur Lage y scrollen (statt smoothScrollTo mit festen 250 ms, Wunsch des Nutzers: zu schnell).
-     * Dauer nach Strecke, sanft an- und auslaufend wie tvOS.
+     * Dauer nach Strecke, sanft an- und auslaufend wie tvOS. 0.29.11: längeres Anfahren und Abbremsen
+     * (Wunsch des Nutzers), dafür etwas mehr Gesamtdauer, damit die Mitte nicht hektisch wird.
      */
     void animateTo(int y) {
         int from = getScrollY();
@@ -35,10 +36,10 @@ final class PageScrollView extends ScrollView {
         if (from == to) return;
         float dp = getResources().getDisplayMetrics().density;
         float distDp = Math.abs(to - from) / dp;
-        long ms = Ui.ms(Math.round(Math.max(300, Math.min(580, 260 + distDp * 0.9f))));
+        long ms = Ui.ms(Math.round(Math.max(380, Math.min(720, 330 + distDp * 1.1f))));
         anim = android.animation.ValueAnimator.ofInt(from, to);
         anim.setDuration(ms);
-        anim.setInterpolator(new android.view.animation.PathInterpolator(0.3f, 0f, 0.2f, 1f));
+        anim.setInterpolator(new android.view.animation.PathInterpolator(0.45f, 0f, 0.15f, 1f));
         anim.addUpdateListener(a -> scrollTo(0, (int) a.getAnimatedValue()));
         anim.start();
     }
