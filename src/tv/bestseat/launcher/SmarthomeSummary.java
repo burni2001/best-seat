@@ -20,7 +20,7 @@ final class SmarthomeSummary {
 
     static final String PACKAGE = "de.oettlin.smarthometv";
     static final Uri URI = Uri.parse("content://de.oettlin.smarthometv.summary/status");
-    /** Bild-in-Bild des 3D-Druckers: Zustand (Spalten on, mode, available) und Schalter (Broadcast, Extra "on"). */
+    /** Bambu Live (Kino-Modus in Smarthome TV): Zustand (Spalten on, mode, available) und Schalter (Broadcast, Extra "on"). */
     static final Uri PIP_URI = Uri.parse("content://de.oettlin.smarthometv.summary/pip");
     static final String TOGGLE_PIP = "de.oettlin.smarthometv.action.TOGGLE_PIP";
 
@@ -54,12 +54,12 @@ final class SmarthomeSummary {
         return i == null ? null : i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
     }
 
-    /** Drucker-Bild-in-Bild umschalten; Smarthome TV meldet das Ergebnis selbst mit einer kurzen Einblendung. */
+    /** Bambu Live umschalten; Smarthome TV meldet das Ergebnis selbst mit einer kurzen Einblendung. */
     static void togglePip(Context c) {
         c.sendBroadcast(new Intent(TOGGLE_PIP).setPackage(PACKAGE));
     }
 
-    /** Ist das Drucker-Bild-in-Bild an? null: unbekannt (ältere Smarthome TV). Blockiert: nicht im UI-Thread. */
+    /** Ist Bambu Live an? null: unbekannt (ältere Smarthome TV). Blockiert: nicht im UI-Thread. */
     static Boolean pipOn(Context c) {
         if (!installed(c)) return null;
         try (Cursor cur = c.getContentResolver().query(PIP_URI, null, null, null, null)) {

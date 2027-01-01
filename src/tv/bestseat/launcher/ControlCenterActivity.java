@@ -53,6 +53,7 @@ public final class ControlCenterActivity extends Activity {
     android.graphics.Bitmap glassBackdrop;
 
     final Handler handler = new Handler(Looper.getMainLooper());
+    private int pipQueries, pipApplied; // Reihenfolge der Bambu-Live-Abfragen
     final Runnable idleClose = this::close;
     private FrameLayout root;
     LinearLayout panel;
@@ -616,27 +617,32 @@ public final class ControlCenterActivity extends Activity {
         queryHueState(5000);
     }
 
-    /** Drucker-Bild-in-Bild in Smarthome TV schalten; die Leiste bleibt offen. */
-    private void togglePrinterPip() {
+    /** Bambu Live (Schalter in Smarthome TV); die Leiste bleibt offen. Blau erst, wenn Smarthome TV es bestätigt. */
+    private void toggleBambuLive() {
         try {
             SmarthomeSummary.togglePip(this);
         } catch (RuntimeException e) {
             Toast.makeText(this, "Smarthome TV not available", Toast.LENGTH_SHORT).show();
             return;
         }
-        cells.setActive(ControlItems.PRINTER_PIP, !cells.isActive(ControlItems.PRINTER_PIP));
-        queryPipState(800);
+        queryPipState(500);
+        queryPipState(2500);
     }
 
-    /** Zustand des Drucker-Bild-in-Bilds bei Smarthome TV nachfragen (Provider, im Hintergrund). */
+    /** Zustand bei Smarthome TV nachfragen (Provider, im Hintergrund). Ältere Antworten überschreiben keine neueren. */
     private void queryPipState(long delayMs) {
-        if (!cells.has(ControlItems.PRINTER_PIP)) return;
-        handler.postDelayed(() -> new Thread(() -> {
-            Boolean on = SmarthomeSummary.pipOn(getApplicationContext());
-            if (on != null) handler.post(() -> {
-                if (!isFinishing()) cells.setActive(ControlItems.PRINTER_PIP, on);
-            });
-        }).start(), delayMs);
+        if (!cells.has(ControlItems.BAMBU_LIVE)) return;
+        handler.postDelayed(() -> {
+            int query = ++pipQueries;
+            new Thread(() -> {
+                Boolean on = SmarthomeSummary.pipOn(getApplicationContext());
+                if (on != null) handler.post(() -> {
+                    if (isFinishing() || query < pipApplied) return;
+                    pipApplied = query;
+                    cells.setActive(ControlItems.BAMBU_LIVE, on);
+                });
+            }).start();
+        }, delayMs);
     }
 
     /** Zustand von Hue Sync und Ambilight bei der App Ambience abfragen (ab Hue Sync 1.9.7). */
@@ -796,9 +802,9 @@ public final class ControlCenterActivity extends Activity {
                     Intent open = SmarthomeSummary.launchIntent(this);
                     if (open != null) launch(open);
                 });
-            case ControlItems.PRINTER_PIP:
-                // Drucker-Bild-in-Bild von Smarthome TV: blau, wenn an (wie Ambilight)
-                return cells.cell("Printer PiP", "On / off", this::togglePrinterPip);
+            case ControlItems.BAMBU_LIVE:
+                // Schalter von Smarthome TV: blau, wenn an (wie Ambilight)
+                return cells.cell("Bambu Live", "On / off", this::toggleBambuLive);
             case ControlItems.SETTINGS:
                 return cells.cell("TV Settings", "Android settings", () -> launch(PictureSettingsActivity.fresh(new Intent("android.settings.SETTINGS"))));
             default:

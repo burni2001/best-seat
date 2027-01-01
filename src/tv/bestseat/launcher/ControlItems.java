@@ -16,13 +16,13 @@ final class ControlItems {
     static final String ALL_APPS = "allapps";
     static final String QUICK = "quicksettings"; // TCL only
     static final String SMARTHOME = "smarthome"; // optional: opens Smarthome TV, off until switched on in Settings
-    static final String PRINTER_PIP = "printerpip"; // optional: 3D printer picture-in-picture of Smarthome TV on / off
+    static final String BAMBU_LIVE = "bambulive"; // optional: Bambu Live switch of Smarthome TV on / off
 
     static final String[] IDS = {SCREENSAVER, AMBILIGHT, HUE_SYNC, INPUTS, PICTURE, SOUND, APP_SWITCHER, VPN,
-            SETTINGS, HOME, RESTART, ALL_APPS, QUICK, SMARTHOME, PRINTER_PIP};
+            SETTINGS, HOME, RESTART, ALL_APPS, QUICK, SMARTHOME, BAMBU_LIVE};
 
     /** Tiles that stay hidden until the user switches them on. */
-    static final String[] OFF_BY_DEFAULT = {SMARTHOME, PRINTER_PIP};
+    static final String[] OFF_BY_DEFAULT = {SMARTHOME, BAMBU_LIVE};
 
     private ControlItems() {
     }
@@ -43,7 +43,7 @@ final class ControlItems {
             case ALL_APPS: return "All Apps";
             case QUICK: return "Quick Settings";
             case SMARTHOME: return "Smarthome TV";
-            case PRINTER_PIP: return "Printer PiP";
+            case BAMBU_LIVE: return "Bambu Live";
             default: return id;
         }
     }
@@ -62,7 +62,7 @@ final class ControlItems {
             case QUICK:
                 return tclMenu(c);
             case SMARTHOME:
-            case PRINTER_PIP:
+            case BAMBU_LIVE:
                 return installed(c, SmarthomeSummary.PACKAGE);
             default:
                 return true;
