@@ -625,18 +625,30 @@ public final class ControlCenterActivity extends Activity {
             return;
         }
         cells.setActive(ControlItems.PRINTER_PIP, !cells.isActive(ControlItems.PRINTER_PIP));
+        // Alles, was vor dem Umschalten gefragt wurde, ist überholt. Zweite Nachfrage, falls Smarthome TV langsam ist.
+        pipApplied = pipQueries;
         queryPipState(800);
+        queryPipState(5000);
     }
+
+    /** Nummer der zuletzt gestarteten und der zuletzt angezeigten Nachfrage (nur im UI-Thread). */
+    private int pipQueries, pipApplied;
 
     /** Zustand des Drucker-Bild-in-Bilds bei Smarthome TV nachfragen (Provider, im Hintergrund). */
     private void queryPipState(long delayMs) {
         if (!cells.has(ControlItems.PRINTER_PIP)) return;
-        handler.postDelayed(() -> new Thread(() -> {
-            Boolean on = SmarthomeSummary.pipOn(getApplicationContext());
-            if (on != null) handler.post(() -> {
-                if (!isFinishing()) cells.setActive(ControlItems.PRINTER_PIP, on);
-            });
-        }).start(), delayMs);
+        handler.postDelayed(() -> {
+            final int query = ++pipQueries;
+            new Thread(() -> {
+                Boolean on = SmarthomeSummary.pipOn(getApplicationContext());
+                if (on != null) handler.post(() -> {
+                    // Antworten können sich überholen: eine ältere nie über eine neuere schreiben.
+                    if (isFinishing() || query <= pipApplied) return;
+                    pipApplied = query;
+                    cells.setActive(ControlItems.PRINTER_PIP, on);
+                });
+            }).start();
+        }, delayMs);
     }
 
     /** Zustand von Hue Sync und Ambilight bei der App Ambience abfragen (ab Hue Sync 1.9.7). */
